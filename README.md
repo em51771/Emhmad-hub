@@ -4,11 +4,11 @@
 
 **مركز أدوات شخصي وعائلي متكامل لنظام Windows والجوال — مبني بالكامل بلغة Rust 🚀**
 
-![Platform](https://img.shields.io/badge/Platform-Windows-0078D6?style=for-the-badge&logo=windows&logoColor=white)
-![Built with Rust](https://img.shields.io/badge/Built%20with-Rust-orange?style=for-the-badge&logo=rust&logoColor=white)
-![Version](https://img.shields.io/badge/Version-v4.1.0-38bdf8?style=for-the-badge)
-![Privacy](https://img.shields.io/badge/Privacy-100%25%20Local--First-10b981?style=for-the-badge)
-![Size](https://img.shields.io/badge/Setup%20Size-4.67%20MB-6366f1?style=for-the-badge)
+![Platform](https://img.shields.io/badge/Platform-Windows-0078D6?style=for-the-badge)
+![Rust](https://img.shields.io/badge/Language-Rust-orange?style=for-the-badge)
+![Version](https://img.shields.io/github/v/release/em51771/mhammad-hub?style=for-the-badge&color=38bdf8)
+![Privacy](https://img.shields.io/badge/Privacy-Local_Only-10b981?style=for-the-badge)
+![Size](https://img.shields.io/badge/Size-4.67_MB-6366f1?style=for-the-badge)
 
 <br />
 
