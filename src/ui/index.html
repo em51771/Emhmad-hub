@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Baytak Hub v4.6</title>
+  <link rel="icon" type="image/png" href="/assets/logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/styles.css" />
+</head>
+<body>
+  <!-- Custom Frameless Titlebar -->
+  <div class="custom-titlebar">
+    <div class="titlebar-drag" onmousedown="ipcSend('win_drag')" ondblclick="ipcSend('win_max')">
+      <img src="/assets/logo.png" alt="logo" />
+      <span>Baytak Hub</span>
+      <span class="badge" style="font-size:10px">v4.6</span>
+    </div>
+    <div class="titlebar-controls">
+      <button class="win-btn" onclick="ipcSend('win_min')" title="تصغير">─</button>
+      <button class="win-btn" onclick="ipcSend('win_max')" title="تكبير / استعادة">□</button>
+      <button class="win-btn close" onclick="ipcSend('win_close')" title="إغلاق">✕</button>
+    </div>
+  </div>
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <img src="/assets/logo.png" class="brand-logo" alt="Baytak Hub" />
+        <div class="brand-text">
+          <h1>Baytak Hub</h1>
+          <span id="brandSub">بيتك هب · v4.6</span>
+        </div>
+      </div>
+
+      <button class="nav-item active" data-view="home">🏠 <span class="nav-label">الرئيسية</span></button>
+      <button class="nav-item" data-view="airdrop">📲 <span class="nav-label">الجوال والعائلة</span></button>
+      <button class="nav-item" data-view="clipboard">📋 <span class="nav-label">الحافظة والروابط</span></button>
+      <button class="nav-item" data-view="notes">📝 <span class="nav-label">الملاحظات و PDF</span></button>
+      <button class="nav-item" data-view="vault">🔒 <span class="nav-label">الخزنة والأمان</span></button>
+      <button class="nav-item" data-view="images">🛠️ <span class="nav-label">الصيانة والوسائط</span></button>
+      <button class="nav-item" data-view="monitor">📊 <span class="nav-label">النظام والشبكة</span></button>
+      <button class="nav-item" data-view="pomodoro">⏱️ <span class="nav-label">الإنتاجية</span></button>
+      <button class="nav-item" data-view="downloader">⚡ <span class="nav-label">التحميل السريع</span></button>
+      <button class="nav-item" data-view="updates">⚙️ <span class="nav-label">التحديثات والإعدادات</span></button>
+      <button class="nav-item" onclick="openOnboarding()">❓ <span class="nav-label">دليل الاستخدام</span></button>
+
+      <div class="sidebar-footer">
+        <button class="btn btn-danger" style="width:100%;justify-content:center" onclick="shutdownApp()">⏻ <span class="nav-label">خروج نظيف</span></button>
+      </div>
+    </aside>
+
+    <!-- Main -->
+    <div class="main">
+      <header class="topbar">
+        <div style="display:flex;align-items:center;gap:12px">
+          <button class="collapse-btn" onclick="toggleSidebar()" title="طي/توسيع القائمة الجانبية">☰</button>
+          <div class="greeting-wrap">
+            <div class="topbar-title" id="topbarTitle">🏠 الرئيسية</div>
+            <div class="greeting-sub" id="greetingClock">مرحباً بك في Baytak Hub</div>
+          </div>
+          <div class="status-dot" id="serverStatusDot" title="حالة خادم Rust المحلي">
+            <i></i><span id="serverStatusText">متصل</span>
+          </div>
+          <button class="update-pill" id="topUpdatePill" onclick="switchView('updates')">🎉 يتوفر تحديث جديد!</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px">
+          <button class="lang-btn" id="langToggleBtn" onclick="toggleLang()" title="Switch Language / تغيير اللغة">EN</button>
+          <div class="theme-pills" title="Theme">
+            <div class="theme-swatch" data-t="dark" style="background:#0f172a" onclick="setTheme('dark')" title="داكن"></div>
+            <div class="theme-swatch" data-t="oled" style="background:#000000" onclick="setTheme('oled')" title="OLED أسود"></div>
+            <div class="theme-swatch" data-t="light" style="background:#e2e8f0" onclick="setTheme('light')" title="فاتح"></div>
+            <div class="theme-swatch" data-t="emerald" style="background:#10b981" onclick="setTheme('emerald')" title="زمردي"></div>
+            <div class="theme-swatch" data-t="violet" style="background:#8b5cf6" onclick="setTheme('violet')" title="بنفسجي"></div>
+          </div>
+          <button class="launcher-trigger" onclick="openLauncherModal()">
+            <span>🔎 بحث سريع...</span>
+            <span class="kbd">Ctrl + K</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="content">
+        <div class="hub-subtabs" id="hubSubTabs"></div>
+        <!-- HOME -->
+        <section class="view active" id="view-home">
+          <div class="grid grid-4 mb-2">
+            <div class="stat-card">
+              <div class="stat-label">تركيز اليوم</div>
+              <div class="stat-value" id="homeFocusMin">0 د</div>
+              <div class="stat-sub">بومودورو</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">المعالج (CPU)</div>
+              <div class="stat-value" id="homeCpu">--%</div>
+              <div class="stat-sub">مراقبة مباشرة</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">الذاكرة (RAM)</div>
+              <div class="stat-value" id="homeRam">--%</div>
+              <div class="stat-sub">استخدام فعلي</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">عنوانك في الشبكة (IP)</div>
+              <div class="stat-value ltr" style="font-size:20px" id="homeIp">--</div>
+              <div class="stat-sub">LAN / P2P</div>
+            </div>
+          </div>
+
+          <div class="row mb-1" style="justify-content:space-between">
+            <h3 style="color:var(--muted);font-size:13px">أدواتك المفضلة وكل التطبيقات (22 أداة بلغة Rust)</h3>
+            <button class="btn btn-secondary btn-sm auto" onclick="toggleCustomizeHome()">⚙️ تخصيص الرئيسية</button>
+          </div>
+          <div class="card mb-2" id="homeCustomizePanel" style="display:none">
+            <div class="muted mb-1">اختر الأدوات التي تظهر في الرئيسية أو اضغط ⭐ لتثبيتها في الأعلى:</div>
+            <div class="grid grid-4" id="homeCustomizeGrid"></div>
+          </div>
+          <div id="homeFavSection" style="display:none" class="mb-2">
+            <div class="muted mb-1" style="font-weight:700;color:var(--accent)">⭐ أدواتك المثبتة</div>
+            <div class="grid grid-3" id="homeFavTiles"></div>
+          </div>
+          <div class="muted mb-1" style="font-weight:700">📦 كل الأدوات</div>
+          <div class="grid grid-3" id="homeTiles"></div>
+        </section>
+
+        <!-- 1. POMODORO -->
+        <section class="view" id="view-pomodoro">
+          <div class="grid grid-2">
+            <div class="card">
+              <h3>⏱️ مؤقت التركيز</h3>
+              <div class="row mb-1">
+                <button class="btn btn-secondary btn-sm" onclick="setPomoMode('work', 25)">تركيز 25د</button>
+                <button class="btn btn-secondary btn-sm" onclick="setPomoMode('short', 5)">استراحة قصيرة 5د</button>
+                <button class="btn btn-secondary btn-sm" onclick="setPomoMode('long', 15)">استراحة طويلة 15د</button>
+              </div>
+              <input id="pomoLabel" placeholder="على ماذا تركز الآن؟ (مثال: برمجة تطبيق امحمد)" class="mt-1" />
+              <div class="pomo-wrap">
+                <div class="pomo-ring">
+                  <svg width="240" height="240">
+                    <circle cx="120" cy="120" r="106" stroke="#1e293b" stroke-width="12" fill="none"></circle>
+                    <circle id="pomoCircle" cx="120" cy="120" r="106" stroke="#38bdf8" stroke-width="12" fill="none"
+                      stroke-dasharray="666" stroke-dashoffset="0" stroke-linecap="round"></circle>
+                  </svg>
+                  <div style="text-align:center">
+                    <div class="pomo-time" id="pomoDisplay">25:00</div>
+                    <div class="pomo-mode" id="pomoModeText">جلسة تركيز</div>
+                  </div>
+                </div>
+                <div class="row mt-2" style="width:auto">
+                  <button class="btn" id="pomoToggleBtn" onclick="togglePomo()">▶️ ابدأ</button>
+                  <button class="btn btn-secondary" onclick="resetPomo()">🔄 إعادة</button>
+                  <button class="btn btn-success" onclick="finishPomoNow()">✅ إنهاء وحفظ</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <h3>📈 إحصائيات تركيزك</h3>
+              <div class="grid grid-3 mb-2">
+                <div class="stat-card"><div class="stat-label">اليوم</div><div class="stat-value" id="pomoTodayMin">0</div><div class="stat-sub">دقيقة</div></div>
+                <div class="stat-card"><div class="stat-label">هذا الأسبوع</div><div class="stat-value" id="pomoWeekMin">0</div><div class="stat-sub">دقيقة</div></div>
+                <div class="stat-card"><div class="stat-label">إجمالي الجلسات</div><div class="stat-value" id="pomoTotalSess">0</div><div class="stat-sub">جلسة</div></div>
+              </div>
+              <div class="muted mb-1">آخر 7 أيام (دقائق التركيز):</div>
+              <div class="bar-chart" id="pomoChart"></div>
+              <div class="muted mt-2 mb-1">أحدث الجلسات:</div>
+              <div class="list" id="pomoRecent" style="max-height:170px;overflow-y:auto"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. NOTES -->
+        <section class="view" id="view-notes">
+          <div class="split-notes">
+            <div class="card" style="display:flex;flex-direction:column;min-height:0">
+              <div class="row mb-1">
+                <input id="noteSearch" placeholder="🔍 بحث فوري في كل الملاحظات..." oninput="loadNotes()" />
+                <button class="btn btn-sm" onclick="newNote()">+</button>
+              </div>
+              <div class="list" id="notesList" style="overflow-y:auto;flex:1"></div>
+            </div>
+            <div class="card" style="display:flex;flex-direction:column;min-height:0">
+              <div class="row mb-1">
+                <input id="noteName" placeholder="اسم الملف (مثال: أفكاري.md)" />
+                <button class="btn" onclick="saveNote()">💾 حفظ</button>
+                <button class="btn btn-danger" onclick="deleteNote()">🗑️ حذف</button>
+              </div>
+              <div class="md-split">
+                <textarea id="noteEditor" placeholder="# عنوان الملاحظة&#10;&#10;اكتب هنا بصيغة **Markdown**..." oninput="renderMdPreview()" style="height:100%;min-height:0;font-family:Consolas,monospace"></textarea>
+                <div class="md-preview" id="notePreview"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. BOOKMARKS -->
+        <section class="view" id="view-bookmarks">
+          <div class="card mb-2">
+            <h3>➕ إضافة رابط جديد</h3>
+            <div class="grid grid-4">
+              <input id="bmTitle" placeholder="عنوان الرابط" />
+              <input id="bmUrl" placeholder="https://example.com" class="ltr" />
+              <input id="bmCategory" placeholder="التصنيف (برمجة، عمل...)" />
+              <input id="bmTags" placeholder="وسوم مفصولة بفاصلة" />
+            </div>
+            <div class="row mt-1">
+              <input id="bmNotes" placeholder="ملاحظة قصيرة (اختياري)" />
+              <button class="btn" onclick="addBookmark()">حفظ الرابط</button>
+            </div>
+          </div>
+          <div class="card">
+            <div class="row mb-2">
+              <input id="bmSearch" placeholder="🔍 ابحث في الروابط أو التصنيفات..." oninput="renderBookmarks()" />
+              <select id="bmFilterCat" onchange="renderBookmarks()" style="max-width:220px"><option value="">كل التصنيفات</option></select>
+            </div>
+            <div class="list" id="bookmarksList"></div>
+          </div>
+        </section>
+
+        <!-- 4. ENCRYPTED JOURNAL -->
+        <section class="view" id="view-journal">
+          <div class="card" id="journalLockedCard" style="max-width:480px;margin:40px auto;text-align:center">
+            <div style="font-size:46px;margin-bottom:10px">🔐</div>
+            <h3 style="justify-content:center" id="journalLockTitle">خزنة اليوميات المشفرة (AES-256)</h3>
+            <p class="muted mb-2" id="journalLockDesc">أدخل كلمة السر لفتح يومياتك المشفرة محلياً.</p>
+            <input type="password" id="journalPassword" placeholder="كلمة السر..." class="mb-1" onkeydown="if(event.key==='Enter')submitJournalAuth()" />
+            <button class="btn" style="width:100%;justify-content:center" id="journalAuthBtn" onclick="submitJournalAuth()">فتح الخزنة</button>
+          </div>
+
+          <div id="journalUnlockedArea" style="display:none">
+            <div class="card mb-2">
+              <h3>
+                <span>✍️ تدوينة جديدة مشفرة</span>
+                <button class="btn btn-danger btn-sm" onclick="lockJournal()">🔒 قفل الخزنة الآن</button>
+              </h3>
+              <div class="row mb-1">
+                <input id="jTitle" placeholder="عنوان التدوينة..." />
+                <select id="jMood" style="max-width:160px">
+                  <option value="✨">✨ ملهم</option>
+                  <option value="😄">😄 سعيد</option>
+                  <option value="😌">😌 هادئ</option>
+                  <option value="🤔">🤔 متأمل</option>
+                  <option value="😓">😓 متعب</option>
+                </select>
+              </div>
+              <textarea id="jContent" placeholder="اكتب خواطرك هنا... تُشفّر تلقائياً بـ AES-256-GCM قبل حفظها على القرص."></textarea>
+              <div class="row mt-1">
+                <label class="muted auto" style="white-space:nowrap">⏳ كبسولة وقت (تُفتح بتاريخ):</label>
+                <input id="jUnlockDate" type="date" style="max-width:190px" />
+                <span class="muted">اختياري — اتركه فارغاً لتدوينة عادية.</span>
+                <button class="btn auto" onclick="addJournalEntry()">💾 حفظ وتشفير</button>
+              </div>
+            </div>
+            <div class="list" id="journalEntriesList"></div>
+          </div>
+        </section>
+
+        <!-- 5. PDF VAULT -->
+        <section class="view" id="view-pdfs">
+          <div class="pdf-layout">
+            <div class="card" style="display:flex;flex-direction:column;min-height:0">
+              <h3>📄 مكتبة PDF الخاصة بك</h3>
+              <input id="pdfTitle" placeholder="عنوان الملف (اختياري)" class="mb-1" />
+              <input id="pdfCategory" placeholder="تصنيف (دراسة، كتب، فواتير...)" class="mb-1" />
+              <label class="btn" style="justify-content:center;margin-bottom:8px">
+                📤 رفع ملف PDF
+                <input type="file" id="pdfFileInput" accept="application/pdf" style="display:none" onchange="uploadPdfFile()" />
+              </label>
+              <div class="row mb-1">
+                <input id="pdfLocalPath" placeholder="أو الصق مسار ملف محلي..." class="ltr" />
+                <button class="btn btn-secondary btn-sm" onclick="addLocalPdf()">إضافة</button>
+              </div>
+              <input id="pdfSearch" placeholder="🔍 بحث في الملفات..." oninput="renderPdfs()" class="mb-1" />
+              <div class="list" id="pdfList" style="overflow-y:auto;flex:1"></div>
+            </div>
+            <div class="card" style="display:flex;flex-direction:column;padding:10px;min-height:0">
+              <div class="row mb-1" style="padding:0 6px">
+                <strong id="activePdfTitle">اختر ملف PDF من القائمة لمعاينته</strong>
+                <button class="btn btn-secondary btn-sm auto" id="openPdfExtBtn" style="display:none" onclick="openPdfExternal()">فتح خارجياً ↗</button>
+              </div>
+              <iframe id="pdfViewer" class="pdf-frame" src="about:blank"></iframe>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6. APP LAUNCHER -->
+        <section class="view" id="view-launcher">
+          <div class="card">
+            <h3>
+              <span>🚀 مشغل التطبيقات السريع (بديل Alfred / Raycast)</span>
+              <button class="btn btn-secondary btn-sm" onclick="refreshLauncherApps()">🔄 تحديث القائمة</button>
+            </h3>
+            <p class="muted mb-2">يمكنك أيضاً فتحه في أي وقت بالضغط على <span class="kbd">Ctrl + K</span> من أي شاشة داخل التطبيق.</p>
+            <input id="launcherTabInput" placeholder="🔎 اكتب اسم أي برنامج مثبت على ويندوز..." oninput="searchLauncherTab()" class="mb-2" />
+            <div class="grid grid-3" id="launcherTabResults"></div>
+          </div>
+        </section>
+
+        <!-- 7. SYSTEM MONITOR -->
+        <section class="view" id="view-monitor">
+          <div class="grid grid-4 mb-2">
+            <div class="stat-card">
+              <div class="stat-label">المعالج (CPU)</div>
+              <div class="stat-value" id="monCpu">0%</div>
+              <div class="progress mt-1"><div class="progress-fill" id="monCpuBar" style="width:0%"></div></div>
+              <div class="stat-sub" id="monCpuName">--</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">الذاكرة (RAM)</div>
+              <div class="stat-value" id="monRam">0%</div>
+              <div class="progress mt-1"><div class="progress-fill" id="monRamBar" style="width:0%"></div></div>
+              <div class="stat-sub" id="monRamDetail">--</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">البطاقة الرسومية (GPU)</div>
+              <div class="stat-value" id="monGpuVal">--</div>
+              <div class="stat-sub" id="monGpuName">--</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">الشبكة (تنزيل / رفع)</div>
+              <div class="stat-value" style="font-size:18px" id="monNet">0 / 0 KB/s</div>
+              <div class="stat-sub" id="monUptime">مدة التشغيل: --</div>
+            </div>
+          </div>
+          <div class="grid grid-2">
+            <div class="card">
+              <h3>📈 رسم مباشر (CPU / RAM)</h3>
+              <svg id="monSpark" viewBox="0 0 400 120" style="width:100%;height:140px;background:var(--bg-elev);border-radius:10px;border:1px solid var(--border)"></svg>
+              <h3 class="mt-2">💾 الأقراص</h3>
+              <div class="list" id="monDisks"></div>
+            </div>
+            <div class="card">
+              <h3>⚙️ أعلى العمليات استهلاكاً للذاكرة</h3>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>البرنامج</th><th>PID</th><th>CPU</th><th>RAM</th></tr></thead>
+                  <tbody id="monProcs"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+          <div class="card mt-2">
+            <h3><span>🩺 التشخيص الذكي وسجل الأداء اليومي</span><button class="btn btn-secondary btn-sm" onclick="loadDiagnostics()">🔄 تحديث التشخيص</button></h3>
+            <div class="grid grid-4 mb-2">
+              <div class="stat-card"><div class="stat-label">أعلى CPU مسجل</div><div class="stat-value" id="diagPeakCpu">0%</div></div>
+              <div class="stat-card"><div class="stat-label">متوسط CPU</div><div class="stat-value" id="diagAvgCpu">0%</div></div>
+              <div class="stat-card"><div class="stat-label">أعلى RAM مسجل</div><div class="stat-value" id="diagPeakRam">0%</div></div>
+              <div class="stat-card"><div class="stat-label">أكثر برنامج استهلاكاً</div><div class="stat-value" style="font-size:15px" id="diagTopProc">--</div></div>
+            </div>
+            <div class="list" id="diagAlerts"></div>
+          </div>
+        </section>
+
+        <!-- 8. CLEANER -->
+        <section class="view" id="view-cleaner">
+          <div class="card mb-2">
+            <h3>
+              <span>🧹 تنظيف الملفات المؤقتة والكاش</span>
+              <div class="row auto">
+                <button class="btn btn-secondary" onclick="scanCleaner()">🔍 فحص ومعاينة</button>
+                <button class="btn btn-danger" id="runCleanBtn" disabled onclick="runCleaner()">🗑️ حذف المحدد الآن</button>
+              </div>
+            </h3>
+            <p class="muted">يتم عرض معاينة دقيقة لكل الملفات وأحجامها قبل أي حذف. الملفات المستخدمة حالياً يتم تخطيها بأمان.</p>
+            <div class="grid grid-3 mt-2" id="cleanCategories"></div>
+          </div>
+          <div class="card">
+            <h3>📋 معاينة أكبر الملفات القابلة للتنظيف (<span id="cleanTotalText">0 MB</span>)</h3>
+            <div class="table-wrap" style="max-height:380px;overflow-y:auto">
+              <table>
+                <thead><tr><th>المسار</th><th>الفئة</th><th>الحجم</th></tr></thead>
+                <tbody id="cleanItems"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 9. CONNECTIONS / FIREWALL MONITOR -->
+        <section class="view" id="view-connections">
+          <div class="card">
+            <h3>
+              <span>🛡️ جدار حماية / مراقب اتصالات الإنترنت</span>
+              <button class="btn btn-secondary btn-sm" onclick="loadConnections()">🔄 تحديث</button>
+            </h3>
+            <div class="row mb-2">
+              <input id="connSearch" placeholder="🔍 ابحث باسم البرنامج أو عنوان IP أو المنفذ..." oninput="renderConnections()" />
+              <select id="connFilter" onchange="renderConnections()" style="max-width:200px">
+                <option value="ALL">كل الحالات</option>
+                <option value="ESTABLISHED">متصل حالياً (ESTABLISHED)</option>
+                <option value="LISTENING">يستمع (LISTENING)</option>
+              </select>
+            </div>
+            <div class="table-wrap" style="max-height:480px;overflow-y:auto">
+              <table>
+                <thead><tr><th>البرنامج</th><th>PID</th><th>البروتوكول</th><th>المحلي</th><th>البعيد</th><th>الحالة</th><th>إجراء</th></tr></thead>
+                <tbody id="connBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 10. FILE SERVER -->
+        <section class="view" id="view-fileserver">
+          <div class="card" style="max-width:720px">
+            <h3>🌐 سيرفر ملفات محلي فوري (LAN File Server)</h3>
+            <p class="muted mb-2">شارك أي مجلد على جهازك ليفتحه أي جوال أو كمبيوتر على نفس الواي فاي بضغطة زر.</p>
+            <div class="row mb-1">
+              <input id="fsFolder" placeholder="مسار المجلد (مثال: C:\Users\User\Downloads)" class="ltr" />
+              <input id="fsPort" type="number" value="8090" style="max-width:120px" />
+            </div>
+            <div class="row mt-1" style="width:auto">
+              <button class="btn" onclick="startFileServer()">▶️ تشغيل السيرفر</button>
+              <button class="btn btn-danger" onclick="stopFileServer()">⏹️ إيقاف</button>
+            </div>
+            <div id="fsStatusBox" class="mt-2"></div>
+          </div>
+        </section>
+
+        <!-- 11. SCAFFOLD -->
+        <section class="view" id="view-scaffold">
+          <div class="card mb-2">
+            <h3>🏗️ منشئ قوالب المشاريع (Scaffolding Tool)</h3>
+            <div class="grid grid-2 mb-2" id="scaffoldTemplates"></div>
+            <div class="grid grid-2">
+              <input id="scafName" placeholder="اسم المشروع الجديد (مثال: my-awesome-app)" class="ltr" />
+              <input id="scafDest" placeholder="مسار الحفظ (مثال: C:\Users\User\Desktop)" class="ltr" />
+            </div>
+            <button class="btn mt-2" onclick="createScaffoldProject()">✨ إنشاء المشروع وفتح المجلد</button>
+            <div id="scafResult" class="mt-2"></div>
+          </div>
+        </section>
+
+        <!-- 12. P2P TRANSFER -->
+        <section class="view" id="view-p2p">
+          <div class="grid grid-2">
+            <div class="card">
+              <h3>📡 إرسال ملف مباشر (P2P عبر نفس الواي فاي)</h3>
+              <p class="muted mb-2">عنوانك الحالي: <strong class="ltr" id="p2pLocalInfo">--</strong></p>
+              <input id="p2pTargetIp" placeholder="IP الجهاز المستلم (مثال: 192.168.1.15)" class="ltr mb-1" />
+              <input id="p2pTargetPort" type="number" placeholder="المنفذ (افتراضي 47475)" class="ltr mb-1" />
+              <input id="p2pFilePath" placeholder="المسار الكامل للملف المراد إرساله" class="ltr mb-2" />
+              <button class="btn" onclick="sendP2PFile()">🚀 إرسال الآن</button>
+              <div class="mt-2 muted">الأجهزة المكتشفة تلقائياً على الشبكة:</div>
+              <div class="list mt-1" id="p2pPeers"></div>
+            </div>
+            <div class="card">
+              <h3>📥 سجل النقل والمجلد المستلم</h3>
+              <p class="muted mb-2">تُحفظ الملفات المستلمة في: <span class="ltr" id="p2pRecvDir">--</span></p>
+              <div class="list" id="p2pTransfers"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 13. DOWNLOADER -->
+        <section class="view" id="view-downloader">
+          <div class="card mb-2">
+            <h3>⚡ برنامج تحميل ملفات سريع (Multi-threaded Downloader)</h3>
+            <div class="row mb-1">
+              <input id="dlUrl" placeholder="https://example.com/file.zip" class="ltr" />
+              <input id="dlFilename" placeholder="اسم الملف (اختياري)" style="max-width:200px" />
+              <select id="dlThreads" style="max-width:130px">
+                <option value="1">1 خيط</option>
+                <option value="4" selected>4 خيوط</option>
+                <option value="8">8 خيوط</option>
+                <option value="12">12 خيط</option>
+              </select>
+              <button class="btn" onclick="startDownload()">⬇️ تحميل</button>
+            </div>
+          </div>
+          <div class="card">
+            <h3>📋 قائمة التحميلات</h3>
+            <div class="list" id="dlList"></div>
+          </div>
+        </section>
+
+        <!-- 14. LAN CHAT -->
+        <section class="view" id="view-lanchat">
+          <div class="card">
+            <h3>
+              <span>💬 دردشة الشبكة المحلية (بدون إنترنت أو سيرفر)</span>
+              <span class="badge" id="chatNetBadge">UDP Broadcast</span>
+            </h3>
+            <div class="row mb-1">
+              <input id="chatNick" placeholder="اسمك المستعار..." style="max-width:220px" />
+              <span class="muted">أي شخص يفتح التطبيق على نفس الواي فاي ستصله رسائلك فوراً.</span>
+            </div>
+            <div class="chat-box mb-1" id="chatBox"></div>
+            <div class="row">
+              <input id="chatInput" placeholder="اكتب رسالتك هنا واضغط Enter..." onkeydown="if(event.key==='Enter')sendChat()" />
+              <button class="btn" onclick="sendChat()">إرسال ✈️</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 15. SMART CLIPBOARD HISTORY -->
+        <section class="view" id="view-clipboard">
+          <div class="card mb-2">
+            <h3>
+              <span>📋 تاريخ الحافظة الذكي (آخر 100 نسخة + المثبتة)</span>
+              <div class="row auto">
+                <button class="btn btn-secondary btn-sm" id="clipPauseBtn" onclick="toggleClipPause()">⏸️ إيقاف مؤقت</button>
+                <button class="btn btn-danger btn-sm" onclick="clearUnpinnedClips()">🧹 مسح غير المثبت</button>
+              </div>
+            </h3>
+            <div class="grid grid-3">
+              <input id="clipManualLabel" placeholder="عنوان مختصر (مثال: رقم الآيبان، إيميلي...)" />
+              <input id="clipManualText" placeholder="النص أو الرابط أو الكود المراد تثبيته..." />
+              <button class="btn" onclick="addPinnedClip()">📌 إضافة وتثبيت</button>
+            </div>
+          </div>
+          <div class="card">
+            <div class="row mb-2">
+              <input id="clipSearch" placeholder="🔍 ابحث في كل ما نسخته (نص، رابط، كود، عنوان)..." oninput="loadClipboard()" />
+              <span class="badge" id="clipCountBadge">0 عنصر</span>
+            </div>
+            <div class="list" id="clipboardList" style="max-height:calc(100vh - 300px);overflow-y:auto"></div>
+          </div>
+        </section>
+
+        <!-- 16. AIRDROP (PHONE <-> PC) -->
+        <section class="view" id="view-airdrop">
+          <div class="grid grid-2">
+            <div class="card" style="text-align:center">
+              <h3>📲 امسح الكود من أي جوال (iPhone / Android)</h3>
+              <p class="muted mb-2">بوابة العائلة: ملفات وصور بجودة أصلية + دردشة العائلة + ريموت كنترول للكمبيوتر!</p>
+              <div id="airdropQr" style="display:inline-block;padding:12px;background:#f8fafc;border-radius:16px;margin-bottom:12px"></div>
+              <div class="ltr" style="font-size:18px;font-weight:800;color:var(--accent);text-align:center" id="airdropUrl">--</div>
+              <div class="muted mt-1 ltr" style="text-align:center" id="airdropFolder">--</div>
+              <div class="row mt-2" style="justify-content:center;width:auto">
+                <label class="btn">
+                  📤 أرسل من الكمبيوتر للجوال
+                  <input type="file" id="airdropPcInput" multiple style="display:none" onchange="uploadAirDropPc()" />
+                </label>
+                <button class="btn btn-secondary" onclick="openAirDropFolder()">📂 فتح المجلد</button>
+              </div>
+            </div>
+            <div class="card">
+              <h3>
+                <span>🖼️ الصور والملفات المتبادلة</span>
+                <button class="btn btn-secondary btn-sm" onclick="loadAirDrop()">🔄 تحديث</button>
+              </h3>
+              <div class="list" id="airdropFilesList" style="max-height:280px;overflow-y:auto"></div>
+              <hr style="border:none;border-top:1px solid var(--border);margin:14px 0" />
+              <h3>🪞 إرسال لوحة إلى "الشاشة الثانية" في الجوال</h3>
+              <input id="s2PcTitle" placeholder="عنوان اللوحة (مثال: مهام اليوم)" class="mb-1" />
+              <textarea id="s2PcNote" placeholder="اكتب ملاحظة أو قائمة مهام لتظهر مباشرة في تبويب (شاشة ثانية) على جوالك..." style="min-height:70px" class="mb-1"></textarea>
+              <button class="btn" onclick="pushSecondScreen()">📲 عرض على جوالك الآن</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 21. PRIVACY SHIELD -->
+        <section class="view" id="view-privacy">
+          <div class="grid grid-2 mb-2">
+            <div class="card">
+              <h3>🔍 فحص سلامة ملف (SHA-256)</h3>
+              <p class="muted mb-1">احسب البصمة الرقمية لأي ملف للتحقق من سلامته وعدم التلاعب به.</p>
+              <div class="row mb-1">
+                <input id="hashFilePath" placeholder="المسار الكامل للملف..." class="ltr" />
+                <button class="btn auto" onclick="calcFileHash()">فحص</button>
+              </div>
+              <div id="hashResult" class="muted ltr" style="word-break:break-all"></div>
+            </div>
+            <div class="card">
+              <h3>🔥 الحذف الآمن (File Shredder)</h3>
+              <p class="muted mb-1">يكتب أصفاراً وبيانات عشوائية فوق الملف ثم يمسحه نهائياً بدون إمكانية استرجاع.</p>
+              <div class="row mb-1">
+                <input id="shredFilePath" placeholder="المسار الكامل للملف الحساس..." class="ltr" />
+                <button class="btn btn-danger auto" onclick="shredSensitiveFile()">حذف نهائي</button>
+              </div>
+              <div id="shredResult" class="muted"></div>
+            </div>
+          </div>
+          <div class="card">
+            <h3>
+              <span>🗂️ مكتشف الملفات المكررة (بسرعة Rust)</span>
+              <span class="badge" id="dupSummaryBadge">جاهز للفحص</span>
+            </h3>
+            <div class="row mb-2">
+              <input id="dupFolder" placeholder="مسار المجلد للفحص (مثال: C:\Users\User\Downloads)" class="ltr" />
+              <button class="btn auto" onclick="scanDuplicates()">🔍 اكتشف المكرر</button>
+            </div>
+            <div class="list" id="dupList" style="max-height:380px;overflow-y:auto"></div>
+          </div>
+        </section>
+
+        <!-- 22. BATCH IMAGE TOOLS -->
+        <section class="view" id="view-images">
+          <div class="card mb-2">
+            <h3>
+              <span>🎬 ضاغط ومحول الصور الجماعي (مع مسح EXIF للخصوصية)</span>
+              <button class="btn btn-secondary btn-sm" onclick="openImgOutFolder()">📂 فتح مجلد النتائج</button>
+            </h3>
+            <p class="muted mb-2">ارفع عدة صور دفعة واحدة — يتم ضغطها وتحويلها وحذف بيانات الموقع والكاميرا (EXIF) تلقائياً.</p>
+            <div class="grid grid-3 mb-2">
+              <div>
+                <label class="muted">الصيغة الجديدة</label>
+                <select id="imgFormat">
+                  <option value="webp">WebP (الأصغر حجماً)</option>
+                  <option value="jpg">JPG</option>
+                  <option value="png">PNG</option>
+                </select>
+              </div>
+              <div>
+                <label class="muted">الجودة (10 - 100)</label>
+                <input id="imgQuality" type="number" value="75" min="10" max="100" />
+              </div>
+              <div>
+                <label class="muted">أقصى عرض بالبكسل (0 = الأصلي)</label>
+                <input id="imgMaxW" type="number" value="0" min="0" />
+              </div>
+            </div>
+            <label class="btn" style="justify-content:center">
+              📤 اختر صوراً للضغط والتحويل ومسح EXIF
+              <input type="file" id="imgBatchInput" accept="image/*" multiple style="display:none" onchange="runImageBatch()" />
+            </label>
+          </div>
+          <div class="card">
+            <h3>📊 النتائج <span class="badge badge-ok" id="imgSummaryBadge">جاهز</span></h3>
+            <div class="list" id="imgResultsList"></div>
+          </div>
+        </section>
+
+        <!-- 23. NETWORK ANALYZER -->
+        <section class="view" id="view-netanalyzer">
+          <div class="grid grid-2">
+            <div class="card">
+              <h3><span>📡 الأجهزة المتصلة بالواي فاي (LAN Scanner)</span><button class="btn btn-secondary btn-sm" onclick="scanLanDevices()">🔄 فحص الشبكة</button></h3>
+              <div class="table-wrap" style="max-height:420px;overflow-y:auto">
+                <table>
+                  <thead><tr><th>عنوان IP</th><th>MAC Address</th><th>النوع</th></tr></thead>
+                  <tbody id="lanDevicesBody"></tbody>
+                </table>
+              </div>
+            </div>
+            <div class="card">
+              <h3>⚡ قياس سرعة الاستجابة (Ping)</h3>
+              <div class="row mb-2">
+                <input id="pingCustomHost" placeholder="موقع أو IP مخصص (اختياري، مثل 192.168.1.1)" class="ltr" />
+                <button class="btn auto" onclick="runPingTest()">قياس الآن</button>
+              </div>
+              <div class="list" id="pingResultsList"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 17. SMART REMINDERS (DESKTOP + TELEGRAM) -->
+        <section class="view" id="view-reminders">
+          <div class="grid grid-2">
+            <div class="card">
+              <h3>🔔 إضافة تنبيه أو موعد جديد</h3>
+              <div class="grid grid-2 mb-1">
+                <input id="remTitle" placeholder="عنوان التنبيه (مثال: دواء الضغط، فاتورة النت...)" />
+                <select id="remCategory">
+                  <option value="دواء">💊 دواء</option>
+                  <option value="فاتورة">🧾 فاتورة</option>
+                  <option value="اشتراك">💳 اشتراك</option>
+                  <option value="أذكار">📿 أذكار</option>
+                  <option value="موعد">📅 موعد</option>
+                  <option value="عام">📌 عام</option>
+                </select>
+              </div>
+              <textarea id="remMessage" placeholder="تفاصيل إضافية (اختياري)..." style="min-height:70px" class="mb-1"></textarea>
+              <div class="grid grid-3 mb-1">
+                <input id="remTime" type="time" />
+                <input id="remDate" type="date" />
+                <select id="remRepeat">
+                  <option value="daily">يومياً</option>
+                  <option value="weekly">أسبوعياً</option>
+                  <option value="once">مرة واحدة</option>
+                </select>
+              </div>
+              <div class="row mb-2">
+                <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="remDesk" checked style="width:auto" /> إشعار سطح المكتب</label>
+                <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="remTg" style="width:auto" /> إرسال لتيليجرام</label>
+              </div>
+              <button class="btn" onclick="addReminder()">💾 حفظ التنبيه</button>
+
+              <hr style="border:none;border-top:1px solid var(--border);margin:18px 0" />
+              <h3>🤖 ربط بوت تيليجرام (للتنبيهات خارج البيت)</h3>
+              <p class="muted mb-1">أنشئ بوت عبر <code>@BotFather</code> واحصل على <code>Chat ID</code> عبر <code>@userinfobot</code>:</p>
+              <div class="grid grid-2 mb-1">
+                <input id="tgToken" placeholder="Bot Token (123456:ABC...)" class="ltr" />
+                <input id="tgChatId" placeholder="Chat ID (مثال: 987654321)" class="ltr" />
+              </div>
+              <div class="row" style="width:auto">
+                <button class="btn btn-secondary" onclick="saveTelegramCfg()">💾 حفظ إعدادات تيليجرام</button>
+                <button class="btn btn-success" onclick="testReminderAlert()">🔔 اختبار التنبيه الآن</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <h3><span>📋 مواعيدك وتنبيهاتك المجدولة</span><button class="btn btn-secondary btn-sm" onclick="loadReminders()">🔄 تحديث</button></h3>
+              <div class="list" id="remindersList" style="max-height:calc(100vh - 200px);overflow-y:auto"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 20. AUTO-UPDATER & SETTINGS -->
+        <section class="view" id="view-updates">
+          <div class="grid grid-2">
+            <div class="card">
+              <h3>🔄 التحديثات التلقائية</h3>
+              <div class="stat-card mb-2">
+                <div class="stat-label">الإصدار الحالي المثبت</div>
+                <div class="stat-value ltr" id="updCurrentVer">4.0.0</div>
+                <div class="stat-sub" id="updLastCheck">آخر فحص: لم يتم الفحص بعد</div>
+              </div>
+              <label class="muted">رابط التحديثات (يدعم <code>GitHub Releases API</code> أو ملف <code>version.json</code> مباشر):</label>
+              <input id="updUrl" placeholder="https://api.github.com/repos/USER/REPO/releases/latest" class="ltr mt-1 mb-1" />
+              <div class="row" style="width:auto">
+                <button class="btn btn-secondary" onclick="saveUpdaterUrl()">💾 حفظ الرابط</button>
+                <button class="btn" onclick="checkForUpdates()">🔍 فحص التحديثات الآن</button>
+              </div>
+              <div id="updResultBox" class="mt-2"></div>
+            </div>
+            <div class="card">
+              <h3>💾 مسار البيانات والتثبيت</h3>
+              <p class="muted mb-1">بياناتك محفوظة في مكان آمن منفصل عن ملف البرنامج حتى لا تضيع أبداً عند التحديث أو إعادة التثبيت:</p>
+              <div class="list-item mb-2">
+                <span class="ltr" style="word-break:break-all;font-size:12px" id="updDataDir">--</span>
+                <button class="btn btn-secondary btn-sm auto" onclick="openAppDataFolder()">📂 فتح</button>
+              </div>
+              <div class="muted mb-1">مسار ملف التشغيل الحالي:</div>
+              <div class="list-item">
+                <span class="ltr" style="word-break:break-all;font-size:12px" id="updExePath">--</span>
+              </div>
+            </div>
+          </div>
+        </section>
+        <!-- 24. PASSWORD & 2FA/TOTP VAULT -->
+        <section class="view" id="view-vault">
+          <div class="card" id="vaultLockedCard" style="max-width:480px;margin:40px auto;text-align:center">
+            <div style="font-size:48px;margin-bottom:10px">🔐</div>
+            <h3 style="justify-content:center" id="vaultLockTitle">خزنة كلمات المرور و 2FA (AES-256)</h3>
+            <p class="muted mb-2" id="vaultLockDesc">أدخل كلمة السر الرئيسية لفتح حساباتك ورموز التحقق الثنائي المشفرة محلياً.</p>
+            <input type="password" id="vaultPassword" placeholder="كلمة السر الرئيسية..." class="mb-1" onkeydown="if(event.key==='Enter')submitVaultAuth()" />
+            <button class="btn" style="width:100%;justify-content:center" id="vaultAuthBtn" onclick="submitVaultAuth()">فتح الخزنة</button>
+          </div>
+
+          <div id="vaultUnlockedArea" style="display:none">
+            <div class="card mb-2">
+              <h3>
+                <span>➕ إضافة حساب جديد (مع رمز 2FA / TOTP اختياري)</span>
+                <button class="btn btn-danger btn-sm" onclick="lockVault()">🔒 قفل الخزنة الآن</button>
+              </h3>
+              <div class="grid grid-2 mb-1">
+                <input id="vSite" placeholder="الموقع أو التطبيق (مثال: Google / GitHub)" />
+                <input id="vUser" placeholder="الإيميل أو اسم المستخدم" class="ltr" />
+              </div>
+              <div class="row mb-1">
+                <input id="vPass" placeholder="كلمة المرور..." class="ltr" />
+                <button class="btn btn-secondary auto" onclick="genVaultPassword()">🎲 توليد قوية</button>
+              </div>
+              <div class="grid grid-2 mb-1">
+                <input id="vTotp" placeholder="مفتاح 2FA Base32 (اختياري، مثل JBSWY3DPEHPK3PXP)" class="ltr" />
+                <input id="vNotes" placeholder="ملاحظة (اختياري)" />
+              </div>
+              <button class="btn" onclick="addVaultItem()">💾 حفظ وتشفير بـ AES-256</button>
+            </div>
+            <div class="card">
+              <div class="row mb-2">
+                <input id="vaultSearch" placeholder="🔍 ابحث في الحسابات..." oninput="renderVaultItems()" />
+                <span class="badge" id="vaultCountBadge">0 حساب</span>
+              </div>
+              <div class="list" id="vaultItemsList"></div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Ctrl+K App Launcher Modal -->
+  <div class="modal-backdrop" id="launcherModal" onclick="if(event.target===this)closeLauncherModal()">
+    <div class="modal">
+      <input id="modalSearchInput" placeholder="🔎 اكتب اسم تطبيق أو أداة داخلية..." oninput="renderModalResults()" />
+      <div class="modal-results" id="modalResults"></div>
+    </div>
+  </div>
+
+  <div class="onboarding-backdrop" id="onboardingModal">
+    <div class="onboarding-modal">
+      <div style="display:flex;align-items:center;gap:14px">
+        <img src="/assets/logo.png" style="width:54px;height:54px;border-radius:14px;box-shadow:0 8px 24px var(--accent-glow)" />
+        <div>
+          <h2 style="font-size:21px;color:var(--text)">أهلاً بك في Baytak Hub! 🎉</h2>
+          <p class="muted">دليل سريع يشرح لك فائدة كل أداة وكيف تستخدمها من الكمبيوتر أو الجوال:</p>
+        </div>
+      </div>
+      <div class="onb-grid">
+        <div class="onb-item"><div class="ico">📲</div><div><strong>بوابة العائلة والجوال (AirDrop)</strong><span>امسح الـ QR Code من أي جوال على نفس الواي فاي لتبادل الصور والفيديو بجودة أصلية + حافظة موحدة + دردشة العائلة.</span></div></div>
+        <div class="onb-item"><div class="ico">🖱️</div><div><strong>ريموت باللمس + بث حي للشاشة</strong><span>شاهد شاشة كمبيوترك حية من جوالك، اضغط باللمس لتحريك الماوس، واكتب بالكيبورد بالعربي أو الإنجليزي.</span></div></div>
+        <div class="onb-item"><div class="ico">⚡</div><div><strong>دكّة الأزرار (Stream Deck)</strong><span>حوّل جوالك إلى لوحة أزرار ضخمة لتشغيل برامجك ومواقعك والتحكم بالصوت وقفل الشاشة بلمسة.</span></div></div>
+        <div class="onb-item"><div class="ico">📋</div><div><strong>تاريخ الحافظة الذكي الموحّد</strong><span>يحفظ آخر 100 نص أو رابط نسخته تلقائياً مع بحث فوري وتثبيت — ويرسل ويستقبل من الجوال!</span></div></div>
+        <div class="onb-item"><div class="ico">🔔</div><div><strong>مركز التنبيهات + بوت تيليجرام</strong><span>جدول مواعيد الأدوية، الفواتير، الاشتراكات والأذكار مع إشعار سطح مكتب وتيليجرام خارج البيت.</span></div></div>
+        <div class="onb-item"><div class="ico">🔒</div><div><strong>اليوميات المشفرة (AES-256)</strong><span>احفظ خواطرك بكلمة سر مشفرة بالكامل على جهازك — لا يمكن لأحد قراءتها بدونها.</span></div></div>
+        <div class="onb-item"><div class="ico">📄</div><div><strong>مكتبة PDF + الملاحظات Markdown</strong><span>اسحب أي ملف PDF وأفلته في أي مكان داخل النافذة ليُحفظ فوراً، واكتب ملاحظاتك مع بحث لحظي.</span></div></div>
+        <div class="onb-item"><div class="ico">🚀</div><div><strong>مشغل التطبيقات (Ctrl + K)</strong><span>اضغط Ctrl+K من أي شاشة للبحث وتشغيل أي برنامج مثبت على ويندوز أو أي أداة داخلية فوراً.</span></div></div>
+        <div class="onb-item"><div class="ico">📊</div><div><strong>مراقب الموارد والتنظيف والاتصالات</strong><span>راقب CPU/RAM/GPU، نظّف الملفات المؤقتة بعد المعاينة، وافحص البرامج المتصلة بالإنترنت.</span></div></div>
+        <div class="onb-item"><div class="ico">🔄</div><div><strong>التحديثات التلقائية الآمنة</strong><span>يتم فحص التحديثات تلقائياً من GitHub عند التشغيل، وبياناتك محفوظة دائماً في %APPDATA%\MhammadHub\data.</span></div></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;padding-top:6px">
+        <span class="muted">يمكنك إعادة فتح هذا الدليل في أي وقت من زر <strong>❓ دليل الاستخدام</strong> في القائمة الجانبية.</span>
+        <button class="btn" onclick="closeOnboarding()">🚀 فهمت، ابدأ الآن!</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="drop-overlay" id="dropOverlay">
+    <div style="font-size:58px">📥</div>
+    <div>أفلت الملفات هنا!</div>
+    <div style="font-size:14px;color:var(--accent);font-weight:500">ملفات PDF تُحفظ تلقائياً في مكتبة PDF · الصور والفيديو والباقي في AirDrop</div>
+  </div>
+
+  <div class="toast-container" id="toasts"></div>
+  <script src="/assets/app.js"></script>
+</body>
+</html>

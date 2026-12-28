@@ -1,0 +1,30 @@
+[package]
+name = "mhammad_hub"
+version = "4.6.0"
+edition = "2021"
+description = "Baytak Hub — منصة أدوات شخصية وعائلية شاملة بلغة Rust"
+
+[dependencies]
+axum = { version = "0.7", features = ["multipart"] }
+tokio = { version = "1", features = ["full"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tower-http = { version = "0.5", features = ["cors"] }
+sysinfo = "0.31"
+aes-gcm = "0.10"
+argon2 = "0.5"
+rand = "0.8"
+base64 = "0.22"
+chrono = { version = "0.4", features = ["serde"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream"] }
+futures-util = "0.3"
+walkdir = "2"
+local-ip-address = "0.6"
+mime_guess = "2"
+arboard = "3"
+qrcode = "0.14"
+tao = "0.30"
+wry = "0.47"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+sha2 = "0.10"
