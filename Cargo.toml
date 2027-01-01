@@ -1,6 +1,6 @@
 [package]
 name = "mhammad_hub"
-version = "4.6.0"
+version = "5.1.0"
 edition = "2021"
 description = "Baytak Hub — منصة أدوات شخصية وعائلية شاملة بلغة Rust"
 
@@ -28,3 +28,4 @@ tao = "0.30"
 wry = "0.47"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 sha2 = "0.10"
+tray-icon = "0.19"

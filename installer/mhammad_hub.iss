@@ -1,6 +1,6 @@
 ; Inno Setup 6 Script for Baytak Hub (بيتك هب)
 #define MyAppName "Baytak Hub"
-#define MyAppVersion "4.6.0"
+#define MyAppVersion "5.1.0"
 #define MyAppPublisher "Baytak Hub"
 #define MyAppExeName "mhammad_hub.exe"
 
@@ -9,7 +9,7 @@ AppId={{8F91D2A4-5B7C-4D2E-9F1A-7C8E2B4A6D10}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
-DefaultDirName={autopf}\{#MyAppName}
+DefaultDirName={localappdata}\Programs\{#MyAppName}
 DefaultGroupName={#MyAppName}
 DisableDirPage=no
 AllowNoIcons=yes
@@ -19,6 +19,7 @@ OutputBaseFilename=BaytakHub-Setup-v{#MyAppVersion}
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
+PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 CloseApplications=yes
 RestartApplications=yes

@@ -25,6 +25,12 @@ pub struct ClipboardItem {
 #[derive(Debug, Deserialize)]
 pub struct SearchQuery {
     pub q: Option<String>,
+    pub filter: Option<String>, // "all" | "pinned" | "url" | "code" | "text"
+}
+
+#[derive(Debug, Deserialize)]
+pub struct QrReq {
+    pub text: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -136,6 +142,7 @@ pub async fn list_items(
     Query(query): Query<SearchQuery>,
 ) -> Json<serde_json::Value> {
     let q = query.q.unwrap_or_default().trim().to_lowercase();
+    let filter = query.filter.unwrap_or_else(|| "all".to_string()).to_lowercase();
     let paused = *state.clipboard_paused.lock().unwrap();
     let mut items: Vec<ClipboardItem> = state
         .clipboard_items
@@ -143,10 +150,18 @@ pub async fn list_items(
         .unwrap()
         .iter()
         .filter(|i| {
-            q.is_empty()
-                || i.text.to_lowercase().contains(&q)
-                || i.label.to_lowercase().contains(&q)
-                || i.kind.contains(&q)
+            let match_filter = match filter.as_str() {
+                "pinned" => i.pinned,
+                "url" => i.kind == "url",
+                "code" => i.kind == "code",
+                "text" => i.kind == "text",
+                _ => true,
+            };
+            match_filter
+                && (q.is_empty()
+                    || i.text.to_lowercase().contains(&q)
+                    || i.label.to_lowercase().contains(&q)
+                    || i.kind.contains(&q))
         })
         .cloned()
         .collect();
@@ -157,6 +172,26 @@ pub async fn list_items(
         "count": items.len(),
         "items": items
     }))
+}
+
+pub async fn make_qr(Json(req): Json<QrReq>) -> Json<serde_json::Value> {
+    use qrcode::{render::svg, QrCode};
+    let text = req.text.trim();
+    if text.is_empty() {
+        return Json(serde_json::json!({ "ok": false, "error": "النص فارغ" }));
+    }
+    match QrCode::new(text.as_bytes()) {
+        Ok(code) => {
+            let svg_str = code
+                .render::<svg::Color>()
+                .min_dimensions(220, 220)
+                .dark_color(svg::Color("#0b1120"))
+                .light_color(svg::Color("#f8fafc"))
+                .build();
+            Json(serde_json::json!({ "ok": true, "svg": svg_str }))
+        }
+        Err(e) => Json(serde_json::json!({ "ok": false, "error": e.to_string() })),
+    }
 }
 
 pub async fn add_item(

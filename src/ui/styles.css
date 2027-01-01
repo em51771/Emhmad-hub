@@ -567,11 +567,33 @@ html[dir="ltr"] .tile-fav-btn { left: auto; right: 10px; }
 
 .view {
   display: none;
-  animation: fadeIn 0.2s ease;
+  opacity: 0;
 }
 
 .view.active {
   display: block;
+  opacity: 1;
+  animation: viewSlideIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes viewSlideIn {
+  from { opacity: 0; transform: translateY(8px) scale(0.995); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.bento-widgets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+@media (max-width: 960px) { .bento-widgets { grid-template-columns: 1fr; } }
+
+.quick-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
 }
 
 @keyframes fadeIn {
@@ -948,13 +970,47 @@ tr:hover td { background: rgba(255, 255, 255, 0.02); }
 }
 
 .toast {
-  background: #0f172a;
+  background: color-mix(in srgb, var(--bg-elev) 92%, transparent);
+  backdrop-filter: blur(12px);
   border: 1px solid var(--accent);
-  color: #fff;
+  border-inline-start: 4px solid var(--accent);
+  color: var(--text);
   padding: 11px 16px;
-  border-radius: 10px;
-  box-shadow: 0 10px 30px rgba(0,0,0,0.45);
-  font-size: 13px;
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  font-size: 13.5px;
+  font-weight: 600;
+  animation: fadeIn 0.18s ease;
+}
+.toast.success { border-color: var(--success); border-inline-start-color: var(--success); }
+.toast.warning { border-color: var(--warning); border-inline-start-color: var(--warning); }
+.toast.error { border-color: var(--danger); border-inline-start-color: var(--danger); }
+
+.bento-hero {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+@media (max-width: 960px) { .bento-hero { grid-template-columns: 1fr; } }
+
+.accent-picker {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+  background: transparent;
+}
+.color-chip {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  border: 1px solid rgba(255,255,255,0.3);
+  vertical-align: middle;
+  margin-inline-end: 4px;
 }
 
 .bar-chart {

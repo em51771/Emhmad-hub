@@ -120,6 +120,9 @@ pub fn spawn_airdrop_server(state: AppState) {
             .route("/clipboard/push", post(mobile_push_clip))
             .route("/screen/state", get(get_second_screen))
             .route("/screen/metrics", get(crate::modules::monitor::get_metrics))
+            .route("/plugins", get(crate::modules::plugins::list_plugins))
+            .route("/plugins/:id/run", post(crate::modules::plugins::run_plugin))
+            .route("/manifest.json", get(serve_pwa_manifest))
             .route("/logo.png", get(serve_logo_png))
             .layer(DefaultBodyLimit::max(2 * 1024 * 1024 * 1024)) // Up to 2 GB original videos/files
             .layer(CorsLayer::permissive())
@@ -368,6 +371,26 @@ pub async fn update_second_screen(
     Json(serde_json::json!({ "ok": true, "state": s.clone() }))
 }
 
+async fn serve_pwa_manifest() -> Response {
+    let manifest = serde_json::json!({
+        "name": "Baytak Hub",
+        "short_name": "Baytak Hub",
+        "start_url": "/",
+        "display": "standalone",
+        "background_color": "#0b1120",
+        "theme_color": "#0b1120",
+        "icons": [
+            { "src": "/logo.png", "sizes": "256x256", "type": "image/png", "purpose": "any maskable" }
+        ]
+    })
+    .to_string();
+    Response::builder()
+        .status(StatusCode::OK)
+        .header(header::CONTENT_TYPE, "application/manifest+json; charset=utf-8")
+        .body(Body::from(manifest))
+        .unwrap()
+}
+
 async fn serve_logo_png() -> Response {
     Response::builder()
         .status(StatusCode::OK)
@@ -386,6 +409,12 @@ async fn serve_mobile_ui() -> Html<&'static str> {
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
   <title>Baytak Hub — بوابة العائلة</title>
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#0b1120" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Baytak Hub" />
+  <link rel="apple-touch-icon" href="/logo.png" />
   <link rel="icon" type="image/png" href="/logo.png" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -479,8 +508,8 @@ async fn serve_mobile_ui() -> Html<&'static str> {
         <input id="mobClipInput" placeholder="ألصق نص أو رابط لإرساله لحافظة الكمبيوتر..." />
         <button class="send-btn" onclick="pushMobClip()">إرسال</button>
       </div>
-      <button class="tab" onclick="pullMobClip()" style="padding:8px">⬇️ اجلب آخر نص منسوح في الكمبيوتر</button>
-      <div id="mobClipOut" style="font-size:12px;color:#cbd5e1;white-space:pre-wrap;word-break:break-word"></div>
+      <button class="tab" onclick="pullMobClip()" style="padding:8px">⬇️ اجلب آخر 5 نصوص من الكمبيوتر</button>
+      <div id="mobClipOut" style="display:flex;flex-direction:column;gap:6px;font-size:12px;color:#cbd5e1;word-break:break-word"></div>
     </div>
     <label class="upload-btn">
       <span>📤</span>
@@ -535,12 +564,23 @@ async fn serve_mobile_ui() -> Html<&'static str> {
         <button class="tab active" id="liveBtn" onclick="toggleLive()">📺 تشغيل البث الحي</button>
         <button class="tab" onclick="captureScreen()">📸 لقطة ثابتة</button>
       </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;align-items:center">
+        <button class="tab" id="qFast" onclick="setStreamQuality('fast',this)" style="font-size:12px;padding:7px">⚡ سريع</button>
+        <button class="tab active" id="qBal" onclick="setStreamQuality('balanced',this)" style="font-size:12px;padding:7px">⚖️ متوازن</button>
+        <button class="tab" id="qHigh" onclick="setStreamQuality('high',this)" style="font-size:12px;padding:7px">✨ عالي</button>
+      </div>
       <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px">
         <button class="tab active" id="mClick" onclick="setMouseMode('click',this)">👆 نقر</button>
         <button class="tab" id="mDbl" onclick="setMouseMode('double_click',this)">👆👆 مزدوج</button>
         <button class="tab" id="mRight" onclick="setMouseMode('right_click',this)">👉 يمين</button>
       </div>
-      <img id="screenImg" onclick="tapScreen(event)" style="display:none;width:100%;border-radius:10px;border:2px solid #38bdf8;margin-top:4px;cursor:crosshair;touch-action:manipulation" />
+      <img id="screenImg" onclick="tapScreen(event)" style="display:none;width:100%;border-radius:10px;border:2px solid #38bdf8;margin-top:4px;cursor:crosshair;touch-action:pinch-zoom" />
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:6px">
+        <button class="tab" onclick="fullscreenStream()" style="font-size:12px;padding:7px">⛶ كامل</button>
+        <button class="tab" onclick="sendKey('backspace')" style="font-size:12px;padding:7px">⌫ حذف</button>
+        <button class="tab" onclick="sendKey('ctrl_c')" style="font-size:12px;padding:7px">📋 نسخ</button>
+        <button class="tab" onclick="sendKey('ctrl_v')" style="font-size:12px;padding:7px">📥 لصق</button>
+      </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
         <button class="tab" onclick="scrollScreen(240)">⬆️ تمرير لأعلى</button>
         <button class="tab" onclick="scrollScreen(-240)">⬇️ تمرير لأسفل</button>
@@ -742,6 +782,15 @@ async fn serve_mobile_ui() -> Html<&'static str> {
       if (confirm(`إطفاء الكمبيوتر بعد ${mins} دقيقة؟`)) remoteAct('shutdown_timer', mins);
     }
     let liveOn = false;
+    let streamQuality = 'balanced';
+    function setStreamQuality(q, btn) {
+      streamQuality = q;
+      ['qFast','qBal','qHigh'].forEach(id => document.getElementById(id).classList.remove('active'));
+      btn.classList.add('active');
+      if (liveOn) {
+        document.getElementById('screenImg').src = `/remote/stream?q=${streamQuality}&t=${Date.now()}`;
+      }
+    }
     function toggleLive() {
       const img = document.getElementById('screenImg');
       const btn = document.getElementById('liveBtn');
@@ -749,7 +798,7 @@ async fn serve_mobile_ui() -> Html<&'static str> {
       liveOn = !liveOn;
       if (liveOn) {
         img.style.display = 'block';
-        img.src = '/remote/stream?t=' + Date.now();
+        img.src = `/remote/stream?q=${streamQuality}&t=${Date.now()}`;
         btn.textContent = '⏹️ إيقاف البث الحي';
         btn.style.background = '#ef4444';
         msg.textContent = '🔴 البث الحي شغال الآن...';
@@ -772,6 +821,12 @@ async fn serve_mobile_ui() -> Html<&'static str> {
       img.src = '/remote/screenshot?t=' + Date.now();
     }
 
+    function fullscreenStream() {
+      const img = document.getElementById('screenImg');
+      if (!liveOn) toggleLive();
+      if (img.requestFullscreen) img.requestFullscreen().catch(() => {});
+      else if (img.webkitRequestFullscreen) img.webkitRequestFullscreen();
+    }
     let mouseMode = 'click';
     function setMouseMode(mode, btn) {
       mouseMode = mode;
@@ -834,13 +889,27 @@ async fn serve_mobile_ui() -> Html<&'static str> {
       ).join('');
     }
     async function loadDeck() {
-      const list = await fetch('/deck').then(x => x.json());
-      document.getElementById('deckGrid').innerHTML = list.map(b =>
+      const [list, plugins] = await Promise.all([
+        fetch('/deck').then(x => x.json()),
+        fetch('/plugins').then(x => x.json()).catch(() => [])
+      ]);
+      const deckHtml = list.map(b =>
         `<button onclick="runDeck('${b.id}')" style="background:${b.color};color:#fff;border:none;border-radius:16px;padding:20px 12px;font-weight:800;font-size:15px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;box-shadow:0 6px 18px rgba(0,0,0,0.35)">
           <span style="font-size:30px">${esc(b.icon)}</span>
           <span>${esc(b.label)}</span>
         </button>`
       ).join('');
+      const plugHtml = plugins.map(p =>
+        `<button onclick="runMobPlugin('${p.id}')" style="background:linear-gradient(135deg,#1e293b,#334155);border:1px solid #38bdf8;color:#fff;border-radius:16px;padding:20px 12px;font-weight:800;font-size:14px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px">
+          <span style="font-size:28px">${esc(p.icon)}</span>
+          <span>${esc(p.name)}</span>
+          <small style="font-size:10px;color:#38bdf8">Plugin</small>
+        </button>`
+      ).join('');
+      document.getElementById('deckGrid').innerHTML = deckHtml + plugHtml;
+    }
+    async function runMobPlugin(id) {
+      await fetch('/plugins/' + id + '/run', { method: 'POST' });
     }
     async function runDeck(id) {
       await fetch('/deck/' + id + '/run', { method: 'POST' });
@@ -871,9 +940,20 @@ async fn serve_mobile_ui() -> Html<&'static str> {
     async function pullMobClip() {
       const d = await fetch('/clipboard/latest').then(x => x.json());
       const out = document.getElementById('mobClipOut');
-      if (!d.latest) { out.textContent = 'حافظة الكمبيوتر فارغة حالياً.'; return; }
-      out.textContent = 'من الكمبيوتر: ' + d.latest;
-      if (navigator.clipboard) navigator.clipboard.writeText(d.latest).catch(() => {});
+      const list = (d.recent && d.recent.length) ? d.recent : (d.latest ? [d.latest] : []);
+      if (!list.length) { out.innerHTML = '<span>حافظة الكمبيوتر فارغة حالياً.</span>'; return; }
+      out.innerHTML = list.map((txt, i) => {
+        const enc = encodeURIComponent(txt);
+        const preview = esc(txt.length > 90 ? txt.slice(0, 90) + '...' : txt);
+        return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;background:#0f172a;padding:7px 9px;border-radius:9px;border:1px solid #243354">
+          <span style="min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${preview}</span>
+          <button onclick="copyMobTxt(decodeURIComponent('${enc}'))" style="background:#38bdf8;color:#04101d;border:none;border-radius:7px;padding:4px 9px;font-weight:700;font-size:11px;flex-shrink:0">نسخ</button>
+        </div>`;
+      }).join('');
+    }
+    function copyMobTxt(t) {
+      if (navigator.clipboard) navigator.clipboard.writeText(t).catch(() => {});
+      alert('تم النسخ إلى حافظة جوالك ✅');
     }
 
     async function loadScreen2() {

@@ -1,4 +1,5 @@
 pub mod airdrop;
+pub mod backup;
 pub mod bookmarks;
 pub mod cleaner;
 pub mod clipboard;
@@ -13,8 +14,10 @@ pub mod launcher;
 pub mod monitor;
 pub mod net_analyzer;
 pub mod notes;
+pub mod ocr;
 pub mod p2p;
 pub mod pdfs;
+pub mod plugins;
 pub mod pomodoro;
 pub mod privacy_shield;
 pub mod reminders;

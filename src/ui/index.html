@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Baytak Hub v4.6</title>
+  <title>Baytak Hub v5.1</title>
   <link rel="icon" type="image/png" href="/assets/logo.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -16,7 +16,7 @@
     <div class="titlebar-drag" onmousedown="ipcSend('win_drag')" ondblclick="ipcSend('win_max')">
       <img src="/assets/logo.png" alt="logo" />
       <span>Baytak Hub</span>
-      <span class="badge" style="font-size:10px">v4.6</span>
+      <span class="badge" style="font-size:10px">v5.1</span>
     </div>
     <div class="titlebar-controls">
       <button class="win-btn" onclick="ipcSend('win_min')" title="تصغير">─</button>
@@ -31,7 +31,7 @@
         <img src="/assets/logo.png" class="brand-logo" alt="Baytak Hub" />
         <div class="brand-text">
           <h1>Baytak Hub</h1>
-          <span id="brandSub">بيتك هب · v4.6</span>
+          <span id="brandSub">بيتك هب · v5.1</span>
         </div>
       </div>
 
@@ -74,6 +74,7 @@
             <div class="theme-swatch" data-t="light" style="background:#e2e8f0" onclick="setTheme('light')" title="فاتح"></div>
             <div class="theme-swatch" data-t="emerald" style="background:#10b981" onclick="setTheme('emerald')" title="زمردي"></div>
             <div class="theme-swatch" data-t="violet" style="background:#8b5cf6" onclick="setTheme('violet')" title="بنفسجي"></div>
+            <input type="color" id="accentPicker" class="accent-picker" value="#38bdf8" oninput="setCustomAccent(this.value)" title="لون التمييز المخصص" />
           </div>
           <button class="launcher-trigger" onclick="openLauncherModal()">
             <span>🔎 بحث سريع...</span>
@@ -84,28 +85,58 @@
 
       <main class="content">
         <div class="hub-subtabs" id="hubSubTabs"></div>
-        <!-- HOME -->
+        <!-- HOME (Bento Grid) -->
         <section class="view active" id="view-home">
-          <div class="grid grid-4 mb-2">
-            <div class="stat-card">
-              <div class="stat-label">تركيز اليوم</div>
-              <div class="stat-value" id="homeFocusMin">0 د</div>
-              <div class="stat-sub">بومودورو</div>
+          <div class="bento-hero">
+            <div class="grid grid-2" style="gap:12px">
+              <div class="stat-card">
+                <div class="stat-label">تركيز اليوم</div>
+                <div class="stat-value" id="homeFocusMin">0 د</div>
+                <div class="stat-sub">بومودورو</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-label">المعالج (CPU)</div>
+                <div class="stat-value" id="homeCpu">--%</div>
+                <div class="stat-sub">مراقبة مباشرة</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-label">الذاكرة (RAM)</div>
+                <div class="stat-value" id="homeRam">--%</div>
+                <div class="stat-sub">استخدام فعلي</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-label">عنوانك في الشبكة (IP)</div>
+                <div class="stat-value ltr" style="font-size:20px" id="homeIp">--</div>
+                <div class="stat-sub">LAN / P2P</div>
+              </div>
             </div>
-            <div class="stat-card">
-              <div class="stat-label">المعالج (CPU)</div>
-              <div class="stat-value" id="homeCpu">--%</div>
-              <div class="stat-sub">مراقبة مباشرة</div>
+            <div class="card clickable" onclick="switchView('airdrop')" style="display:flex;align-items:center;gap:14px;cursor:pointer">
+              <div id="homeQrMini" style="width:110px;height:110px;background:#f8fafc;border-radius:12px;padding:6px;flex-shrink:0;display:grid;place-items:center;overflow:hidden"></div>
+              <div style="min-width:0">
+                <div style="font-weight:800;font-size:15px;color:var(--accent)">📲 بوابة الجوال السريعة</div>
+                <div class="muted mt-1" style="font-size:12px">امسح الكود من جوالك على نفس الواي فاي للوصول إلى AirDrop والريموت والحافظة الموحدة.</div>
+                <div class="ltr muted mt-1" id="homeQrUrl" style="font-size:11px">--</div>
+              </div>
             </div>
-            <div class="stat-card">
-              <div class="stat-label">الذاكرة (RAM)</div>
-              <div class="stat-value" id="homeRam">--%</div>
-              <div class="stat-sub">استخدام فعلي</div>
+          </div>
+
+          <div class="bento-widgets">
+            <div class="card" style="padding:14px;cursor:pointer" onclick="switchView('reminders')">
+              <div class="stat-label" id="bwRemLbl">🔔 أقرب تنبيه قادم</div>
+              <div style="font-weight:700;font-size:14px;margin-top:4px" id="homeNextRem">لا توجد تنبيهات</div>
             </div>
-            <div class="stat-card">
-              <div class="stat-label">عنوانك في الشبكة (IP)</div>
-              <div class="stat-value ltr" style="font-size:20px" id="homeIp">--</div>
-              <div class="stat-sub">LAN / P2P</div>
+            <div class="card" style="padding:14px;cursor:pointer" onclick="switchView('clipboard')">
+              <div class="stat-label" id="bwClipLbl">📋 آخر عنصر في الحافظة</div>
+              <div style="font-size:13px;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" id="homeLastClip">--</div>
+            </div>
+            <div class="card" style="padding:14px">
+              <div class="stat-label" id="bwModesLbl">⚡ أوضاع سريعة</div>
+              <div class="quick-modes">
+                <button class="btn btn-sm" onclick="activateMode('work')">💼 عمل</button>
+                <button class="btn btn-secondary btn-sm" onclick="activateMode('game')">🎮 ألعاب</button>
+                <button class="btn btn-danger btn-sm" onclick="activateMode('lock')">🛡️ حراسة</button>
+              </div>
+              <div class="muted mt-1" style="font-size:11.5px" id="homeLanCount">أجهزة الواي فاي: --</div>
             </div>
           </div>
 
@@ -184,8 +215,9 @@
             <div class="card" style="display:flex;flex-direction:column;min-height:0">
               <div class="row mb-1">
                 <input id="noteName" placeholder="اسم الملف (مثال: أفكاري.md)" />
-                <button class="btn" onclick="saveNote()">💾 حفظ</button>
-                <button class="btn btn-danger" onclick="deleteNote()">🗑️ حذف</button>
+                <button class="btn btn-secondary auto" onclick="sendNoteToSecondScreen()" title="عرض هذه الملاحظة على الشاشة الثانية في الجوال">🪞 للجوال</button>
+                <button class="btn auto" onclick="saveNote()">💾 حفظ</button>
+                <button class="btn btn-danger auto" onclick="deleteNote()">🗑️ حذف</button>
               </div>
               <div class="md-split">
                 <textarea id="noteEditor" placeholder="# عنوان الملاحظة&#10;&#10;اكتب هنا بصيغة **Markdown**..." oninput="renderMdPreview()" style="height:100%;min-height:0;font-family:Consolas,monospace"></textarea>
@@ -213,7 +245,12 @@
           <div class="card">
             <div class="row mb-2">
               <input id="bmSearch" placeholder="🔍 ابحث في الروابط أو التصنيفات..." oninput="renderBookmarks()" />
-              <select id="bmFilterCat" onchange="renderBookmarks()" style="max-width:220px"><option value="">كل التصنيفات</option></select>
+              <select id="bmFilterCat" onchange="renderBookmarks()" style="max-width:190px"><option value="">كل التصنيفات</option></select>
+              <button class="btn btn-secondary btn-sm auto" onclick="exportBookmarksJson()">⬇️ تصدير JSON</button>
+              <label class="btn btn-secondary btn-sm auto" style="cursor:pointer">
+                ⬆️ استيراد JSON
+                <input type="file" accept=".json,application/json" style="display:none" onchange="importBookmarksJson(this)" />
+              </label>
             </div>
             <div class="list" id="bookmarksList"></div>
           </div>
@@ -272,7 +309,15 @@
                 <input id="pdfLocalPath" placeholder="أو الصق مسار ملف محلي..." class="ltr" />
                 <button class="btn btn-secondary btn-sm" onclick="addLocalPdf()">إضافة</button>
               </div>
-              <input id="pdfSearch" placeholder="🔍 بحث في الملفات..." oninput="renderPdfs()" class="mb-1" />
+              <div class="row mb-1">
+                <input id="pdfSearch" placeholder="🔍 بحث في الملفات..." oninput="renderPdfs()" />
+                <select id="pdfSort" onchange="renderPdfs()" style="max-width:115px">
+                  <option value="newest">الأحدث</option>
+                  <option value="name">الاسم</option>
+                  <option value="size">الحجم</option>
+                </select>
+              </div>
+              <div class="muted mb-1" id="pdfSummaryBadge">0 ملف · 0 B</div>
               <div class="list" id="pdfList" style="overflow-y:auto;flex:1"></div>
             </div>
             <div class="card" style="display:flex;flex-direction:column;padding:10px;min-height:0">
@@ -513,9 +558,16 @@
           <div class="card">
             <div class="row mb-2">
               <input id="clipSearch" placeholder="🔍 ابحث في كل ما نسخته (نص، رابط، كود، عنوان)..." oninput="loadClipboard()" />
-              <span class="badge" id="clipCountBadge">0 عنصر</span>
+              <span class="badge auto" id="clipCountBadge">0 عنصر</span>
             </div>
-            <div class="list" id="clipboardList" style="max-height:calc(100vh - 300px);overflow-y:auto"></div>
+            <div class="hub-subtabs show" style="margin-bottom:12px">
+              <button class="hub-subtab active" data-cf="all" onclick="setClipFilter('all', this)">الكل</button>
+              <button class="hub-subtab" data-cf="pinned" onclick="setClipFilter('pinned', this)">📌 المثبت</button>
+              <button class="hub-subtab" data-cf="url" onclick="setClipFilter('url', this)">🔗 روابط</button>
+              <button class="hub-subtab" data-cf="code" onclick="setClipFilter('code', this)">💻 أكواد</button>
+              <button class="hub-subtab" data-cf="text" onclick="setClipFilter('text', this)">📝 نصوص</button>
+            </div>
+            <div class="list" id="clipboardList" style="max-height:calc(100vh - 340px);overflow-y:auto"></div>
           </div>
         </section>
 
@@ -621,6 +673,23 @@
             <h3>📊 النتائج <span class="badge badge-ok" id="imgSummaryBadge">جاهز</span></h3>
             <div class="list" id="imgResultsList"></div>
           </div>
+          <div class="card mt-2">
+            <h3><span>🔤 استخراج النص من الصور (Local OCR — عربي / إنجليزي)</span></h3>
+            <p class="muted mb-2">يعمل محلياً بالكامل عبر Windows OCR المدمج بدون إنترنت وبدون تحميل أي نماذج ذكاء اصطناعي.</p>
+            <div class="row mb-2">
+              <select id="ocrLang" style="max-width:200px">
+                <option value="auto">تلقائي (لغة ويندوز)</option>
+                <option value="ar-SA">العربية (ar-SA)</option>
+                <option value="en-US">English (en-US)</option>
+              </select>
+              <label class="btn auto" style="cursor:pointer">
+                📷 اختر صورة لاستخراج النص
+                <input type="file" id="ocrInput" accept="image/*" style="display:none" onchange="runLocalOcr()" />
+              </label>
+              <button class="btn btn-secondary auto" onclick="copyOcrText()">📋 نسخ النص</button>
+            </div>
+            <textarea id="ocrResult" placeholder="سيظهر النص المستخرج من الصورة هنا..." style="min-height:110px"></textarea>
+          </div>
         </section>
 
         <!-- 23. NETWORK ANALYZER -->
@@ -724,10 +793,52 @@
                 <button class="btn btn-secondary btn-sm auto" onclick="openAppDataFolder()">📂 فتح</button>
               </div>
               <div class="muted mb-1">مسار ملف التشغيل الحالي:</div>
-              <div class="list-item">
+              <div class="list-item mb-2">
                 <span class="ltr" style="word-break:break-all;font-size:12px" id="updExePath">--</span>
               </div>
+              <hr style="border:none;border-top:1px solid var(--border);margin:14px 0" />
+              <h3>🧹 تنظيف ملفات AirDrop والانتركم القديمة</h3>
+              <div class="row">
+                <input id="cleanupDays" type="number" value="7" min="0" max="365" style="max-width:110px" />
+                <span class="muted auto">يوم فأقدم</span>
+                <button class="btn btn-danger btn-sm auto" onclick="runOldMediaCleanup()">تنظيف الآن</button>
+              </div>
             </div>
+          </div>
+          <div class="card mt-2">
+            <h3><span>🔒 النسخ الاحتياطي والاسترجاع المشفّر (AES-256)</span><button class="btn btn-secondary btn-sm" onclick="openBackupsFolder()">📂 فتح مجلد النسخ</button></h3>
+            <p class="muted mb-2">يضغط كل بياناتك (الملاحظات، الروابط، الخزنة، اليوميات، PDF، الإعدادات) في ملف مشفّر واحد <code>.bhbak</code>.</p>
+            <div class="grid grid-2 mb-2">
+              <div class="row">
+                <input type="password" id="backupPass" placeholder="كلمة سر النسخة الاحتياطية..." />
+                <button class="btn auto" onclick="createEncryptedBackup()">💾 إنشاء نسخة مشفرة</button>
+              </div>
+              <div class="row">
+                <input id="restorePath" placeholder="مسار ملف .bhbak للاسترجاع..." class="ltr" />
+                <button class="btn btn-secondary auto" onclick="restoreEncryptedBackup()">↩️ استرجاع</button>
+              </div>
+            </div>
+            <div class="list" id="backupsList"></div>
+          </div>
+          <div class="card mt-2">
+            <h3>
+              <span>🧩 نظام الإضافات والأوامر المخصصة (Plugins / Custom Actions)</span>
+              <button class="btn btn-secondary btn-sm" onclick="openPluginsJson()">📄 فتح plugins.json</button>
+            </h3>
+            <p class="muted mb-2">أي إضافة تضيفها هنا تظهر تلقائياً في <strong>Ctrl + K</strong> وفي <strong>دكّة Stream Deck</strong> على الجوال!</p>
+            <div class="grid grid-4 mb-1">
+              <input id="plIcon" placeholder="الأيقونة (🧩)" style="max-width:90px" />
+              <input id="plName" placeholder="اسم الإضافة / الزر" />
+              <select id="plKind">
+                <option value="url">فتح موقع / مجلد</option>
+                <option value="app">تشغيل برنامج</option>
+                <option value="cmd">أمر CMD صامت</option>
+                <option value="notify">إشعار ويندوز</option>
+              </select>
+              <input id="plTarget" placeholder="الرابط أو المسار أو الأمر..." class="ltr" />
+            </div>
+            <button class="btn mb-2" onclick="addPluginItem()">➕ إضافة Plugin</button>
+            <div class="list" id="pluginsList"></div>
           </div>
         </section>
         <!-- 24. PASSWORD & 2FA/TOTP VAULT -->
@@ -813,6 +924,28 @@
     <div style="font-size:58px">📥</div>
     <div>أفلت الملفات هنا!</div>
     <div style="font-size:14px;color:var(--accent);font-weight:500">ملفات PDF تُحفظ تلقائياً في مكتبة PDF · الصور والفيديو والباقي في AirDrop</div>
+  </div>
+
+  <!-- Glassmorphism Confirm Modal -->
+  <div class="modal-backdrop" id="confirmModal" style="align-items:center;padding-top:0">
+    <div class="modal" style="width:430px;padding:22px;text-align:center">
+      <div style="font-size:32px;margin-bottom:8px">❓</div>
+      <div id="confirmModalText" style="font-size:15px;font-weight:600;margin-bottom:18px;line-height:1.6;white-space:pre-wrap"></div>
+      <div class="row" style="justify-content:center;width:auto">
+        <button class="btn btn-danger" id="confirmModalOk">تأكيد</button>
+        <button class="btn btn-secondary" id="confirmModalCancel">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- QR Preview Modal for Clipboard URLs -->
+  <div class="modal-backdrop" id="qrModal" onclick="if(event.target===this)this.classList.remove('open')" style="align-items:center;padding-top:0">
+    <div class="modal" style="width:320px;padding:20px;text-align:center">
+      <h3 style="justify-content:center;margin-bottom:10px">📲 QR Code</h3>
+      <div id="qrModalSvg" style="display:inline-block;padding:10px;background:#f8fafc;border-radius:14px"></div>
+      <div id="qrModalText" class="muted ltr mt-1" style="font-size:11px;word-break:break-all"></div>
+      <button class="btn btn-secondary btn-sm mt-2" onclick="document.getElementById('qrModal').classList.remove('open')">إغلاق</button>
+    </div>
   </div>
 
   <div class="toast-container" id="toasts"></div>

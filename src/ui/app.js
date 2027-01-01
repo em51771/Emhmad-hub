@@ -18,7 +18,7 @@ const I18N_EN = {
   online: 'Online',
   offline: 'Offline',
   quickSearch: 'Quick search...',
-  brandSub: 'Rust Hub · v4.6',
+  brandSub: 'Rust Hub · v5.1',
   homeStats: ['Today Focus', 'CPU Usage', 'Memory (RAM)', 'Local IP (LAN)'],
   homeSub: ['Pomodoro', 'Live monitor', 'Active usage', 'LAN / P2P'],
   homeHeading: 'Pinned tools & all apps (Rust-powered)',
@@ -140,13 +140,38 @@ function ipcSend(msg) {
   }
 }
 
-function toast(msg) {
+function toast(msg, kind = '') {
   const box = document.getElementById('toasts');
   const el = document.createElement('div');
-  el.className = 'toast';
+  let inferred = kind;
+  if (!inferred) {
+    if (msg.includes('❌') || msg.includes('خطأ') || msg.includes('فشل') || msg.includes('تعذر')) inferred = 'error';
+    else if (msg.includes('⚠️') || msg.includes('تحذير')) inferred = 'warning';
+    else if (msg.includes('✅') || msg.includes('🎉') || msg.includes('نجاح')) inferred = 'success';
+  }
+  el.className = 'toast' + (inferred ? ' ' + inferred : '');
   el.textContent = msg;
   box.appendChild(el);
   setTimeout(() => el.remove(), 3500);
+}
+
+function uiConfirm(message) {
+  return new Promise(resolve => {
+    const modal = document.getElementById('confirmModal');
+    const txt = document.getElementById('confirmModalText');
+    const okBtn = document.getElementById('confirmModalOk');
+    const cancelBtn = document.getElementById('confirmModalCancel');
+    txt.textContent = message;
+    modal.classList.add('open');
+    const cleanup = (val) => {
+      modal.classList.remove('open');
+      okBtn.onclick = null;
+      cancelBtn.onclick = null;
+      resolve(val);
+    };
+    okBtn.onclick = () => cleanup(true);
+    cancelBtn.onclick = () => cleanup(false);
+  });
 }
 
 async function api(url, opts = {}) {
@@ -188,7 +213,7 @@ function applyLanguage() {
   const btn = document.getElementById('langToggleBtn');
   if (btn) btn.textContent = isEn ? 'عربي' : 'EN';
   const sub = document.getElementById('brandSub');
-  if (sub) sub.textContent = isEn ? I18N_EN.brandSub : 'بيتك هب · v4.6';
+  if (sub) sub.textContent = isEn ? I18N_EN.brandSub : 'بيتك هب · v5.1';
 
   document.querySelectorAll('.sidebar .nav-item[data-view]').forEach(el => {
     const key = el.dataset.view;
@@ -313,7 +338,7 @@ function switchView(id) {
   if (id === 'home') loadHome();
   if (id === 'pomodoro') loadPomoStats();
   if (id === 'reminders') loadReminders();
-  if (id === 'updates') loadUpdaterInfo();
+  if (id === 'updates') { loadUpdaterInfo(); loadBackups(); loadPlugins(); }
   if (id === 'clipboard') loadClipboard();
   if (id === 'airdrop') loadAirDrop();
   if (id === 'notes') loadNotes();
@@ -344,6 +369,17 @@ function setTheme(theme) {
   });
 }
 setTheme(localStorage.getItem('mhammad_theme') || 'dark');
+
+function setCustomAccent(hex) {
+  document.documentElement.style.setProperty('--accent', hex);
+  localStorage.setItem('baytak_accent', hex);
+}
+const savedAccent = localStorage.getItem('baytak_accent');
+if (savedAccent) {
+  document.documentElement.style.setProperty('--accent', savedAccent);
+  const ap = document.getElementById('accentPicker');
+  if (ap) ap.value = savedAccent;
+}
 
 // ===== CUSTOMIZABLE HOME TILES =====
 let homePrefs = JSON.parse(localStorage.getItem('mhammad_home_prefs') || 'null') || {
@@ -424,12 +460,13 @@ setInterval(checkServerHealth, 5000);
 checkServerHealth();
 
 async function shutdownApp() {
-  if (!confirm('إغلاق تطبيق امحمد بالكامل؟')) return;
+  if (!(await uiConfirm(currentLang === 'en' ? 'Quit Baytak Hub completely?' : 'إغلاق Baytak Hub بالكامل؟'))) return;
   try {
     await fetch('/api/shutdown', { method: 'POST' });
+    ipcSend('win_quit');
     toast('جاري الإغلاق النظيف...');
   } catch {
-    toast('تم الإغلاق');
+    ipcSend('win_quit');
   }
 }
 
@@ -483,16 +520,54 @@ window.addEventListener('drop', async e => {
 
 async function loadHome() {
   try {
-    const [pomo, mon, p2p] = await Promise.all([
+    const [pomo, mon, p2p, ad, rem, clip, net] = await Promise.all([
       api('/api/pomodoro/stats'),
       api('/api/monitor'),
-      api('/api/p2p/status')
+      api('/api/p2p/status'),
+      api('/api/airdrop/status'),
+      api('/api/reminders').catch(() => ({ reminders: [] })),
+      api('/api/clipboard').catch(() => ({ items: [] })),
+      api('/api/net/scan').catch(() => ({ count: 0 })),
     ]);
     document.getElementById('homeFocusMin').textContent = `${pomo.today_minutes} د`;
     document.getElementById('homeCpu').textContent = `${mon.cpu_usage.toFixed(0)}%`;
     document.getElementById('homeRam').textContent = `${mon.ram_percent.toFixed(0)}%`;
     document.getElementById('homeIp').textContent = p2p.local_ip || '--';
+    const qrMini = document.getElementById('homeQrMini');
+    if (qrMini && ad.qr_svg) {
+      qrMini.innerHTML = ad.qr_svg.replace(/<svg /, '<svg style="width:100%;height:100%" ');
+    }
+    const qrUrl = document.getElementById('homeQrUrl');
+    if (qrUrl && ad.url) qrUrl.textContent = ad.url;
+
+    const nextRem = (rem.reminders || []).find(r => r.enabled);
+    const remEl = document.getElementById('homeNextRem');
+    if (remEl) remEl.textContent = nextRem ? `${nextRem.time} · ${nextRem.title}` : (currentLang === 'en' ? 'No active reminders' : 'لا توجد تنبيهات نشطة');
+
+    const lastClip = (clip.items || [])[0];
+    const clipEl = document.getElementById('homeLastClip');
+    if (clipEl) clipEl.textContent = lastClip ? lastClip.text.slice(0, 80) : '--';
+
+    const lanEl = document.getElementById('homeLanCount');
+    if (lanEl) lanEl.textContent = currentLang === 'en' ? `Wi-Fi devices: ${net.count || 0}` : `أجهزة الواي فاي: ${net.count || 0}`;
   } catch {}
+}
+
+async function activateMode(mode) {
+  if (mode === 'work') {
+    setPomoMode('work', 25);
+    togglePomo();
+    toast(currentLang === 'en' ? 'Work mode started (Pomodoro 25m) 💼' : 'تم تفعيل وضع العمل (بومودورو 25 د) 💼');
+  } else if (mode === 'game') {
+    await api('/api/clipboard/pause', { method: 'POST' }).catch(() => {});
+    switchView('monitor');
+    toast(currentLang === 'en' ? 'Game mode active — live monitor open 🎮' : 'تم تفعيل وضع الألعاب — مراقب الأداء جاهز 🎮');
+  } else if (mode === 'lock') {
+    await api('/api/remote/action', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'lock' })
+    });
+  }
 }
 
 // ===== 1. POMODORO =====
@@ -620,13 +695,24 @@ async function saveNote() {
 
 async function deleteNote() {
   const name = document.getElementById('noteName').value.trim();
-  if (!name || !confirm('حذف الملاحظة ' + name + '؟')) return;
+  if (!name || !(await uiConfirm('حذف الملاحظة ' + name + '؟'))) return;
   await api('/api/notes/' + encodeURIComponent(name), { method: 'DELETE' });
   document.getElementById('noteName').value = '';
   document.getElementById('noteEditor').value = '';
   renderMdPreview();
   loadNotes();
   toast('تم الحذف');
+}
+
+async function sendNoteToSecondScreen() {
+  const title = document.getElementById('noteName').value.trim() || 'ملاحظة من الكمبيوتر';
+  const note_text = document.getElementById('noteEditor').value.trim();
+  if (!note_text) return toast('اكتب ملاحظة أولاً', 'warning');
+  await api('/api/screen2/state', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title, note_text })
+  });
+  toast('تم إرسال الملاحظة إلى الشاشة الثانية في الجوال 🪞✅');
 }
 
 function renderMdPreview() {
@@ -698,7 +784,38 @@ async function addBookmark() {
 }
 
 async function toggleBmFav(id) { await api(`/api/bookmarks/${id}/favorite`, { method: 'POST' }); loadBookmarks(); }
-async function delBm(id) { await api(`/api/bookmarks/${id}`, { method: 'DELETE' }); loadBookmarks(); }
+async function delBm(id) {
+  if (!(await uiConfirm('حذف هذا الرابط؟'))) return;
+  await api(`/api/bookmarks/${id}`, { method: 'DELETE' });
+  loadBookmarks();
+}
+
+function exportBookmarksJson() {
+  const blob = new Blob([JSON.stringify(allBookmarks, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'baytak_bookmarks.json';
+  a.click();
+  URL.revokeObjectURL(a.href);
+  toast('تم تصدير الروابط بنجاح ✅');
+}
+
+async function importBookmarksJson(inp) {
+  if (!inp.files.length) return;
+  try {
+    const text = await inp.files[0].text();
+    const items = JSON.parse(text);
+    const r = await api('/api/bookmarks/import', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ items: Array.isArray(items) ? items : [] })
+    });
+    inp.value = '';
+    toast(`تم استيراد ${r.added || 0} رابط جديد ✅`);
+    loadBookmarks();
+  } catch {
+    toast('ملف JSON غير صالح', 'error');
+  }
+}
 
 // ===== 4. JOURNAL =====
 let journalInitialized = false;
@@ -777,7 +894,7 @@ async function addJournalEntry() {
 }
 
 async function delJournal(id) {
-  if (!confirm('حذف هذه التدوينة نهائياً؟')) return;
+  if (!(await uiConfirm('حذف هذه التدوينة نهائياً؟'))) return;
   await api('/api/journal/entries/' + id, { method: 'DELETE' });
   loadJournalEntries();
 }
@@ -788,9 +905,22 @@ async function loadPdfs() {
   renderPdfs();
 }
 
+function fmtSize(b) {
+  if (b >= 1073741824) return (b / 1073741824).toFixed(2) + ' GB';
+  if (b >= 1048576) return (b / 1048576).toFixed(2) + ' MB';
+  if (b >= 1024) return (b / 1024).toFixed(1) + ' KB';
+  return b + ' B';
+}
+
 function renderPdfs() {
   const q = document.getElementById('pdfSearch').value.toLowerCase();
+  const sortMode = document.getElementById('pdfSort')?.value || 'newest';
   const filtered = allPdfs.filter(d => !q || d.title.toLowerCase().includes(q) || d.category.toLowerCase().includes(q));
+  if (sortMode === 'name') filtered.sort((a, b) => a.title.localeCompare(b.title));
+  else if (sortMode === 'size') filtered.sort((a, b) => (b.size || 0) - (a.size || 0));
+  const totalBytes = allPdfs.reduce((acc, d) => acc + (d.size || 0), 0);
+  const badge = document.getElementById('pdfSummaryBadge');
+  if (badge) badge.textContent = `${allPdfs.length} ملف · ${fmtSize(totalBytes)}`;
   document.getElementById('pdfList').innerHTML = filtered.length
     ? filtered.map(d => `
       <div class="list-item clickable" onclick="previewPdf('${d.id}','${esc(d.title)}')">
@@ -875,11 +1005,16 @@ function openLauncherModal() {
 function closeLauncherModal() { document.getElementById('launcherModal').classList.remove('open'); }
 async function renderModalResults() {
   const q = document.getElementById('modalSearchInput').value.trim().toLowerCase();
-  const internal = TOOLS.filter(t => !q || t.title.toLowerCase().includes(q) || t.id.includes(q));
-  const apps = await api('/api/launcher/search?q=' + encodeURIComponent(q));
+  const internal = TOOLS.filter(t => !q || t.title.toLowerCase().includes(q) || t.id.includes(q) || getToolText(t).title.toLowerCase().includes(q));
+  const [apps, plugs] = await Promise.all([
+    api('/api/launcher/search?q=' + encodeURIComponent(q)),
+    api('/api/plugins').catch(() => [])
+  ]);
+  const plugHits = (plugs || []).filter(p => !q || p.name.toLowerCase().includes(q));
   document.getElementById('modalResults').innerHTML =
-    internal.slice(0, 6).map(t => `<div class="list-item clickable" onclick="switchView('${t.id}');closeLauncherModal()"><div>${t.icon} <strong>${t.title}</strong></div><span class="badge">أداة داخلية</span></div>`).join('') +
-    apps.slice(0, 10).map(a => `<div class="list-item clickable" onclick="launchApp('${esc(a.path.replace(/\\/g, '\\\\'))}')"><div>🚀 <strong>${esc(a.name)}</strong></div><span class="badge badge-ok">تطبيق</span></div>`).join('');
+    internal.slice(0, 6).map(t => `<div class="list-item clickable" onclick="switchView('${t.id}');closeLauncherModal()"><div>${t.icon} <strong>${getToolText(t).title}</strong></div><span class="badge">${currentLang === 'en' ? 'Tool' : 'أداة داخلية'}</span></div>`).join('') +
+    plugHits.slice(0, 6).map(p => `<div class="list-item clickable" onclick="runPluginItem('${p.id}');closeLauncherModal()"><div>${esc(p.icon)} <strong>${esc(p.name)}</strong></div><span class="badge badge-warn">Plugin</span></div>`).join('') +
+    apps.slice(0, 10).map(a => `<div class="list-item clickable" onclick="launchApp('${esc(a.path.replace(/\\/g, '\\\\'))}')"><div>🚀 <strong>${esc(a.name)}</strong></div><span class="badge badge-ok">${currentLang === 'en' ? 'App' : 'تطبيق'}</span></div>`).join('');
 }
 
 document.addEventListener('keydown', e => {
@@ -1083,9 +1218,47 @@ async function sendChat() {
 }
 
 // ===== 15. SMART CLIPBOARD HISTORY =====
+let clipFilter = 'all';
+function setClipFilter(f, btn) {
+  clipFilter = f;
+  document.querySelectorAll('[data-cf]').forEach(b => b.classList.toggle('active', b === btn));
+  loadClipboard();
+}
+
+function buildSmartClipActions(text, kind) {
+  const t = text.trim();
+  let extra = '';
+  const enc = encodeURIComponent(t);
+  if (kind === 'url') {
+    extra += `<button class="btn btn-secondary btn-sm" onclick="showClipQr(decodeURIComponent('${enc}'))" title="توليد QR Code">QR</button>`;
+  }
+  const digits = t.replace(/[\s\-()]/g, '');
+  if (/^\+?\d{9,15}$/.test(digits)) {
+    const waNum = digits.replace(/^\+/, '');
+    extra += `<a class="btn btn-success btn-sm" href="https://wa.me/${waNum}" target="_blank" title="فتح في واتساب">واتساب</a>`;
+  }
+  if (/^#[0-9a-fA-F]{6}$/.test(t)) {
+    const r = parseInt(t.slice(1, 3), 16), g = parseInt(t.slice(3, 5), 16), b = parseInt(t.slice(5, 7), 16);
+    extra += `<span class="badge"><i class="color-chip" style="background:${t}"></i>rgb(${r},${g},${b})</span>`;
+  }
+  return extra;
+}
+
+async function showClipQr(text) {
+  const r = await api('/api/clipboard/qr', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text })
+  });
+  if (r.ok) {
+    document.getElementById('qrModalSvg').innerHTML = r.svg;
+    document.getElementById('qrModalText').textContent = text;
+    document.getElementById('qrModal').classList.add('open');
+  }
+}
+
 async function loadClipboard() {
   const q = document.getElementById('clipSearch').value.trim();
-  const d = await api('/api/clipboard?q=' + encodeURIComponent(q));
+  const d = await api(`/api/clipboard?q=${encodeURIComponent(q)}&filter=${encodeURIComponent(clipFilter)}`);
   document.getElementById('clipCountBadge').textContent = `${d.count} عنصر`;
   document.getElementById('clipPauseBtn').textContent = d.paused ? '▶️ استئناف المراقبة' : '⏸️ إيقاف مؤقت';
   const kindBadge = k => k === 'url' ? '🔗 رابط' : k === 'code' ? '💻 كود' : '📝 نص';
@@ -1093,24 +1266,27 @@ async function loadClipboard() {
     ? d.items.map(it => {
         const preview = esc(it.text.length > 220 ? it.text.slice(0, 220) + '...' : it.text);
         const encodedText = encodeURIComponent(it.text);
+        const smartHtml = buildSmartClipActions(it.text, it.kind);
+        const contentStyle = it.kind === 'code' ? 'font-family:Consolas,monospace;direction:ltr;text-align:left;background:rgba(0,0,0,0.22);padding:8px;border-radius:8px;' : '';
         return `<div class="list-item" style="align-items:flex-start">
           <div style="min-width:0;flex:1">
-            <div style="margin-bottom:4px">
-              ${it.pinned ? '<span class="badge badge-warn">📌 مثبت</span> ' : ''}
+            <div style="margin-bottom:4px;display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+              ${it.pinned ? '<span class="badge badge-warn">📌 مثبت</span>' : ''}
               <span class="badge">${kindBadge(it.kind)}</span>
-              ${it.label ? `<strong style="margin-right:6px">${esc(it.label)}</strong>` : ''}
-              <span class="muted" style="margin-right:6px">${it.created_at}</span>
+              ${it.label ? `<strong>${esc(it.label)}</strong>` : ''}
+              <span class="muted">${it.created_at}</span>
             </div>
-            <div style="white-space:pre-wrap;word-break:break-word;font-size:13px;color:#e2e8f0">${preview}</div>
+            <div style="white-space:pre-wrap;word-break:break-word;font-size:13px;color:var(--text);${contentStyle}">${preview}</div>
           </div>
-          <div class="row auto">
+          <div class="row auto" style="flex-wrap:wrap;justify-content:flex-end">
+            ${smartHtml}
             <button class="btn btn-sm" onclick="copyClip(decodeURIComponent('${encodedText}'))">نسخ</button>
             <button class="btn btn-secondary btn-sm" onclick="toggleClipPin('${it.id}')">${it.pinned ? 'إلغاء' : '📌'}</button>
             <button class="btn btn-danger btn-sm" onclick="deleteClip('${it.id}')">🗑️</button>
           </div>
         </div>`;
       }).join('')
-    : '<div class="muted">لا توجد عناصر بعد — انسخ أي نص أو رابط وسينحفظ تلقائياً هنا!</div>';
+    : '<div class="muted">لا توجد عناصر مطابقة — انسخ أي نص أو رابط وسينحفظ تلقائياً هنا!</div>';
 }
 
 async function addPinnedClip() {
@@ -1139,7 +1315,7 @@ async function toggleClipPin(id) { await api(`/api/clipboard/${id}/pin`, { metho
 async function deleteClip(id) { await api(`/api/clipboard/${id}`, { method: 'DELETE' }); loadClipboard(); }
 async function toggleClipPause() { await api('/api/clipboard/pause', { method: 'POST' }); loadClipboard(); }
 async function clearUnpinnedClips() {
-  if (!confirm('مسح جميع العناصر غير المثبتة؟')) return;
+  if (!(await uiConfirm('مسح جميع العناصر غير المثبتة؟'))) return;
   await api('/api/clipboard/clear', { method: 'POST' });
   toast('تم مسح العناصر غير المثبتة');
   loadClipboard();
@@ -1323,6 +1499,62 @@ async function installUpdateNow(download_url) {
 
 async function openAppDataFolder() {
   await api('/api/updater/open-data', { method: 'POST' });
+}
+
+// ===== 27. ENCRYPTED BACKUP & MEDIA CLEANUP =====
+async function loadBackups() {
+  const r = await api('/api/backup/list');
+  const box = document.getElementById('backupsList');
+  if (!box) return;
+  box.innerHTML = (r.files && r.files.length)
+    ? r.files.map(f => `
+      <div class="list-item">
+        <div style="min-width:0"><strong>💾 ${esc(f.name)}</strong><div class="muted">${f.size_human} · ${f.modified}</div></div>
+        <button class="btn btn-secondary btn-sm auto" onclick="document.getElementById('restorePath').value='${esc(f.path.replace(/\\/g, '\\\\'))}'">اختيار للاسترجاع</button>
+      </div>`).join('')
+    : '<div class="muted">لا توجد نسخ احتياطية مشفرة بعد.</div>';
+}
+
+async function createEncryptedBackup() {
+  const password = document.getElementById('backupPass').value;
+  if (password.length < 4) return toast('أدخل كلمة سر (4 أحرف على الأقل)', 'warning');
+  toast('جاري إنشاء النسخة المشفرة...');
+  const r = await api('/api/backup/create', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ password })
+  });
+  if (r.ok) {
+    toast(`تم إنشاء النسخة (${r.file_count} ملف · ${r.size_human}) ✅`);
+    document.getElementById('backupPass').value = '';
+    loadBackups();
+  } else toast(r.error || 'فشل النسخ الاحتياطي', 'error');
+}
+
+async function restoreEncryptedBackup() {
+  const password = document.getElementById('backupPass').value;
+  const backup_path = document.getElementById('restorePath').value.trim();
+  if (!backup_path || !password) return toast('أدخل مسار النسخة وكلمة السر', 'warning');
+  if (!(await uiConfirm('استرجاع النسخة الاحتياطية فوق البيانات الحالية؟'))) return;
+  const r = await api('/api/backup/restore', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ password, backup_path })
+  });
+  if (r.ok) toast(`تم استرجاع ${r.restored_files} ملف بنجاح ✅ — أعد فتح التبويب لرؤية البيانات.`);
+  else toast(r.error || 'فشل الاسترجاع', 'error');
+}
+
+async function openBackupsFolder() {
+  await api('/api/backup/open-folder', { method: 'POST' });
+}
+
+async function runOldMediaCleanup() {
+  const days = Number(document.getElementById('cleanupDays').value) || 7;
+  if (!(await uiConfirm(`حذف ملفات AirDrop والانتركم الأقدم من ${days} يوم؟`))) return;
+  const r = await api('/api/backup/cleanup', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ days, target: 'all' })
+  });
+  toast(`تم حذف ${r.removed} ملف وتوفير ${r.freed_human} ✅`);
 }
 
 // ===== 21. PRIVACY SHIELD =====
@@ -1589,13 +1821,93 @@ async function copyVaultSecret(text) {
 }
 
 async function deleteVaultItem(id) {
-  if (!confirm('حذف هذا الحساب من الخزنة نهائياً؟')) return;
+  if (!(await uiConfirm('حذف هذا الحساب من الخزنة نهائياً؟'))) return;
   await api('/api/vault/items/' + id, { method: 'DELETE' });
   loadVaultItems();
 }
 
-// Periodic live refresh for active view
+// ===== 28. PLUGINS / CUSTOM ACTIONS =====
+async function loadPlugins() {
+  const list = await api('/api/plugins').catch(() => []);
+  const box = document.getElementById('pluginsList');
+  if (!box) return;
+  box.innerHTML = list.length
+    ? list.map(p => `
+      <div class="list-item">
+        <div style="min-width:0;flex:1">
+          <strong>${esc(p.icon)} ${esc(p.name)}</strong> <span class="badge">${esc(p.kind)}</span>
+          <div class="muted ltr" style="font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.target)}</div>
+        </div>
+        <div class="row auto">
+          <button class="btn btn-sm" onclick="runPluginItem('${p.id}')">▶️</button>
+          <button class="btn btn-danger btn-sm" onclick="deletePluginItem('${p.id}')">🗑️</button>
+        </div>
+      </div>`).join('')
+    : '<div class="muted">لا توجد إضافات بعد.</div>';
+}
+
+async function addPluginItem() {
+  const payload = {
+    icon: document.getElementById('plIcon').value.trim() || '🧩',
+    name: document.getElementById('plName').value.trim(),
+    kind: document.getElementById('plKind').value,
+    target: document.getElementById('plTarget').value.trim(),
+  };
+  if (!payload.name || !payload.target) return toast('أدخل الاسم والأمر/الرابط', 'warning');
+  const r = await api('/api/plugins', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  if (r.ok) {
+    document.getElementById('plName').value = '';
+    document.getElementById('plTarget').value = '';
+    toast('تمت الإضافة — ظهرت الآن في Ctrl+K و Stream Deck ✅');
+    loadPlugins();
+  }
+}
+
+async function runPluginItem(id) {
+  const r = await api(`/api/plugins/${id}/run`, { method: 'POST' });
+  toast(r.ok ? 'تم تشغيل الإضافة ✅' : (r.error || 'فشل'));
+}
+
+async function deletePluginItem(id) {
+  await api(`/api/plugins/${id}`, { method: 'DELETE' });
+  loadPlugins();
+}
+
+async function openPluginsJson() {
+  await api('/api/plugins/open-file', { method: 'POST' });
+}
+
+// ===== 29. LOCAL OCR (WINDOWS WINRT OCR) =====
+async function runLocalOcr() {
+  const inp = document.getElementById('ocrInput');
+  if (!inp.files.length) return;
+  const fd = new FormData();
+  fd.append('lang', document.getElementById('ocrLang').value);
+  fd.append('file', inp.files[0]);
+  document.getElementById('ocrResult').value = 'جاري استخراج النص محلياً...';
+  const r = await fetch('/api/ocr/extract', { method: 'POST', body: fd }).then(x => x.json());
+  inp.value = '';
+  if (r.ok) {
+    document.getElementById('ocrResult').value = r.text || '(لم يتم العثور على نص واضح)';
+    toast('تم استخراج النص من الصورة ✅');
+  } else {
+    document.getElementById('ocrResult').value = '';
+    toast(r.error || 'فشل استخراج النص', 'error');
+  }
+}
+
+async function copyOcrText() {
+  const text = document.getElementById('ocrResult').value;
+  if (!text.trim()) return;
+  await copyClip(text);
+}
+
+// Smart periodic live refresh (pauses automatically when window is hidden/minimized -> near-zero CPU!)
 setInterval(() => {
+  if (document.visibilityState === 'hidden') return;
   if (currentView === 'monitor') loadMonitor();
   if (currentView === 'downloader') loadDownloads();
   if (currentView === 'lanchat') loadChat();

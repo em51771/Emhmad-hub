@@ -171,6 +171,9 @@ pub async fn get_metrics(State(state): State<AppState>) -> Json<SystemMetrics> {
 
 pub fn spawn_perf_logger(state: AppState) {
     tokio::spawn(async move {
+        let mut last_ram_alert = std::time::Instant::now()
+            .checked_sub(std::time::Duration::from_secs(600))
+            .unwrap_or_else(std::time::Instant::now);
         loop {
             tokio::time::sleep(std::time::Duration::from_secs(15)).await;
             let (cpu, ram_pct, top_proc, top_proc_mb) = {
@@ -199,6 +202,18 @@ pub fn spawn_perf_logger(state: AppState) {
                     .unwrap_or_else(|| ("-".to_string(), 0.0));
                 (cpu, ram_pct, tname, tmb)
             };
+
+            // Automatic high-RAM warning notification (10-minute cooldown)
+            if ram_pct >= 90.0 && last_ram_alert.elapsed() >= std::time::Duration::from_secs(600) {
+                last_ram_alert = std::time::Instant::now();
+                crate::utils::send_windows_notification(
+                    "Baytak Hub — تحذير الذاكرة (RAM > 90%)",
+                    &format!(
+                        "الاستهلاك وصل {:.0}%. أكبر برنامج: {} ({:.0} MB).",
+                        ram_pct, top_proc, top_proc_mb
+                    ),
+                );
+            }
 
             let mut hist = state.perf_history.lock().unwrap();
             hist.push(PerfSnapshot {

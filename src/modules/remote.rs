@@ -1,10 +1,16 @@
 use axum::{
     body::Body,
+    extract::Query,
     http::{header, StatusCode},
     response::Response,
     Json,
 };
 use serde::Deserialize;
+
+#[derive(Debug, Deserialize)]
+pub struct StreamQuery {
+    pub q: Option<String>, // "fast" | "balanced" | "high"
+}
 use std::process::Command;
 
 #[cfg(target_os = "windows")]
@@ -44,6 +50,13 @@ struct BitmapInfo {
 }
 
 #[cfg(target_os = "windows")]
+#[repr(C)]
+struct WinPoint {
+    x: i32,
+    y: i32,
+}
+
+#[cfg(target_os = "windows")]
 #[link(name = "user32")]
 extern "system" {
     fn GetSystemMetrics(n_index: i32) -> i32;
@@ -52,6 +65,7 @@ extern "system" {
     fn keybd_event(b_vk: u8, b_scan: u8, dw_flags: u32, dw_extra_info: usize);
     fn mouse_event(dw_flags: u32, dx: u32, dy: u32, dw_data: i32, dw_extra_info: usize);
     fn SetCursorPos(x: i32, y: i32) -> i32;
+    fn GetCursorPos(lp_point: *mut WinPoint) -> i32;
     fn LockWorkStation() -> i32;
     fn SendInput(c_inputs: u32, p_inputs: *const WinInput, cb_size: i32) -> u32;
 }
@@ -210,7 +224,30 @@ fn capture_rgb_image() -> Option<image::RgbImage> {
             rgb.push(px[1]); // G
             rgb.push(px[0]); // B
         }
-        image::RgbImage::from_raw(w as u32, h as u32, rgb)
+        let mut img = image::RgbImage::from_raw(w as u32, h as u32, rgb)?;
+
+        // Draw crisp glowing mouse cursor overlay at real Win32 cursor position
+        let mut pt = WinPoint { x: -1, y: -1 };
+        if GetCursorPos(&mut pt) != 0 && pt.x >= 0 && pt.y >= 0 && pt.x < w && pt.y < h {
+            let cx = pt.x;
+            let cy = pt.y;
+            for dy in -10i32..=10i32 {
+                for dx in -10i32..=10i32 {
+                    let px = cx + dx;
+                    let py = cy + dy;
+                    if px < 0 || py < 0 || px >= w || py >= h {
+                        continue;
+                    }
+                    let d2 = dx * dx + dy * dy;
+                    if d2 <= 25 {
+                        img.put_pixel(px as u32, py as u32, image::Rgb([56, 189, 248]));
+                    } else if d2 <= 64 {
+                        img.put_pixel(px as u32, py as u32, image::Rgb([255, 255, 255]));
+                    }
+                }
+            }
+        }
+        Some(img)
     }
 }
 
@@ -324,8 +361,13 @@ pub async fn screenshot_png() -> Response {
         .unwrap()
 }
 
-/// Pure native Rust MJPEG live screen stream (zero PowerShell, zero cmd flashing, ~10-15 FPS).
-pub async fn live_stream() -> Response {
+/// Pure native Rust MJPEG live screen stream (zero PowerShell, zero cmd flashing).
+pub async fn live_stream(Query(query): Query<StreamQuery>) -> Response {
+    let (max_w, quality, sleep_ms) = match query.q.as_deref().unwrap_or("balanced") {
+        "fast" => (640u32, 42u8, 65u64),
+        "high" => (1280u32, 78u8, 120u64),
+        _ => (960u32, 60u8, 90u64),
+    };
     let (tx, rx) = tokio::sync::mpsc::channel::<Result<Vec<u8>, std::io::Error>>(2);
 
     #[cfg(target_os = "windows")]
@@ -334,7 +376,7 @@ pub async fn live_stream() -> Response {
             if tx.is_closed() {
                 break;
             }
-            if let Some(jpeg) = capture_jpeg_bytes(960, 62) {
+            if let Some(jpeg) = capture_jpeg_bytes(max_w, quality) {
                 let mut chunk = Vec::with_capacity(jpeg.len() + 128);
                 let hdr = format!(
                     "--frame\r\nContent-Type: image/jpeg\r\nContent-Length: {}\r\n\r\n",
@@ -347,7 +389,7 @@ pub async fn live_stream() -> Response {
                     break;
                 }
             }
-            std::thread::sleep(std::time::Duration::from_millis(90));
+            std::thread::sleep(std::time::Duration::from_millis(sleep_ms));
         }
     });
 

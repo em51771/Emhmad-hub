@@ -109,3 +109,33 @@ pub async fn delete_bookmark(
     let _ = save_json(&path, &list);
     Json(serde_json::json!({ "ok": true }))
 }
+
+#[derive(Debug, Deserialize)]
+pub struct ImportBookmarksReq {
+    pub items: Vec<Bookmark>,
+}
+
+pub async fn import_bookmarks(
+    State(state): State<AppState>,
+    Json(req): Json<ImportBookmarksReq>,
+) -> Json<serde_json::Value> {
+    let path = store_path(&state);
+    let mut list: Vec<Bookmark> = load_json(&path);
+    let mut added = 0usize;
+    for mut b in req.items {
+        if b.url.trim().is_empty() {
+            continue;
+        }
+        if !list.iter().any(|x| x.url == b.url) {
+            if b.id.trim().is_empty() {
+                b.id = Uuid::new_v4().to_string();
+            }
+            list.push(b);
+            added += 1;
+        }
+    }
+    match save_json(&path, &list) {
+        Ok(_) => Json(serde_json::json!({ "ok": true, "added": added, "total": list.len() })),
+        Err(e) => Json(serde_json::json!({ "ok": false, "error": e })),
+    }
+}

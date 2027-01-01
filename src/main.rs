@@ -23,9 +23,10 @@ use tower_http::cors::CorsLayer;
 use wry::{WebContext, WebViewBuilder};
 
 use modules::{
-    airdrop, bookmarks, cleaner, clipboard, connections, downloader, fileserver, image_tools,
-    intercom, journal, lanchat, launcher, monitor, net_analyzer, notes, p2p, pdfs, pomodoro,
-    privacy_shield, reminders, remote, scaffold, streamdeck, updater, vault,
+    airdrop, backup, bookmarks, cleaner, clipboard, connections, downloader, fileserver,
+    image_tools, intercom, journal, lanchat, launcher, monitor, net_analyzer, notes, ocr, p2p,
+    pdfs, plugins, pomodoro, privacy_shield, reminders, remote, scaffold, streamdeck, updater,
+    vault,
 };
 use state::AppState;
 
@@ -37,9 +38,77 @@ const LOGO_PNG: &[u8] = include_bytes!("ui/logo.png");
 #[derive(Debug, Clone)]
 enum UserEvent {
     Shutdown,
+    WinShow,
+    WinHide,
     WinMinimize,
     WinToggleMaximize,
     WinDrag,
+    HotkeyLauncher,
+}
+
+#[cfg(target_os = "windows")]
+fn spawn_global_hotkey(proxy: tao::event_loop::EventLoopProxy<UserEvent>) {
+    std::thread::spawn(move || {
+        const MOD_CONTROL: u32 = 0x0002;
+        const MOD_SHIFT: u32 = 0x0004;
+        const MOD_NOREPEAT: u32 = 0x4000;
+        const VK_SPACE: u32 = 0x20;
+        const WM_HOTKEY: u32 = 0x0312;
+
+        #[repr(C)]
+        struct Point {
+            x: i32,
+            y: i32,
+        }
+        #[repr(C)]
+        struct Msg {
+            hwnd: *mut core::ffi::c_void,
+            message: u32,
+            w_param: usize,
+            l_param: isize,
+            time: u32,
+            pt: Point,
+        }
+        #[link(name = "user32")]
+        extern "system" {
+            fn RegisterHotKey(
+                hwnd: *mut core::ffi::c_void,
+                id: i32,
+                fs_modifiers: u32,
+                vk: u32,
+            ) -> i32;
+            fn GetMessageW(
+                lp_msg: *mut Msg,
+                hwnd: *mut core::ffi::c_void,
+                w_msg_filter_min: u32,
+                w_msg_filter_max: u32,
+            ) -> i32;
+        }
+        unsafe {
+            let ok = RegisterHotKey(
+                core::ptr::null_mut(),
+                1,
+                MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT,
+                VK_SPACE,
+            );
+            if ok == 0 {
+                return;
+            }
+            let mut msg = core::mem::zeroed::<Msg>();
+            while GetMessageW(&mut msg, core::ptr::null_mut(), 0, 0) > 0 {
+                if msg.message == WM_HOTKEY {
+                    let _ = proxy.send_event(UserEvent::HotkeyLauncher);
+                }
+            }
+        }
+    });
+}
+
+fn generate_tray_icon() -> Option<tray_icon::Icon> {
+    let img = image::load_from_memory(LOGO_PNG).ok()?;
+    let resized = img.resize_exact(32, 32, image::imageops::FilterType::Lanczos3);
+    let rgba = resized.to_rgba8();
+    tray_icon::Icon::from_rgba(rgba.into_raw(), 32, 32).ok()
 }
 
 async fn serve_ui() -> Html<&'static str> {
@@ -109,6 +178,8 @@ fn main() {
     let event_loop = EventLoopBuilder::<UserEvent>::with_user_event().build();
     let proxy = event_loop.create_proxy();
     let ipc_proxy = proxy.clone();
+    let tray_proxy = proxy.clone();
+    let hk_proxy = proxy.clone();
 
     let (ready_tx, ready_rx) = std::sync::mpsc::channel::<()>();
 
@@ -158,6 +229,7 @@ fn main() {
                 .route("/api/notes/:name", get(notes::get_note).delete(notes::delete_note))
                 // 3. Bookmarks
                 .route("/api/bookmarks", get(bookmarks::list_bookmarks).post(bookmarks::add_bookmark))
+                .route("/api/bookmarks/import", post(bookmarks::import_bookmarks))
                 .route("/api/bookmarks/:id/favorite", post(bookmarks::toggle_favorite))
                 .route("/api/bookmarks/:id", delete(bookmarks::delete_bookmark))
                 // 4. Encrypted Journal
@@ -207,6 +279,7 @@ fn main() {
                 .route("/api/clipboard/:id/pin", post(clipboard::toggle_pin))
                 .route("/api/clipboard/:id", delete(clipboard::delete_item))
                 .route("/api/clipboard/copy", post(clipboard::copy_to_system))
+                .route("/api/clipboard/qr", post(clipboard::make_qr))
                 .route("/api/clipboard/pause", post(clipboard::toggle_pause))
                 .route("/api/clipboard/clear", post(clipboard::clear_unpinned))
                 // 16. AirDrop (Phone <-> PC)
@@ -267,6 +340,19 @@ fn main() {
                 .route("/api/vault/items/:id", delete(vault::delete_item))
                 .route("/api/vault/generate", post(vault::generate_password))
                 .route("/api/vault/copy-secret", post(vault::copy_secret_with_autoclear))
+                // 27. Encrypted Backup & Media Cleanup
+                .route("/api/backup/list", get(backup::list_backups))
+                .route("/api/backup/create", post(backup::create_backup))
+                .route("/api/backup/restore", post(backup::restore_backup))
+                .route("/api/backup/open-folder", post(backup::open_backups_folder))
+                .route("/api/backup/cleanup", post(backup::cleanup_old_media))
+                // 28. Plugins / Custom Actions (JSON)
+                .route("/api/plugins", get(plugins::list_plugins).post(plugins::add_plugin))
+                .route("/api/plugins/:id/run", post(plugins::run_plugin))
+                .route("/api/plugins/:id", delete(plugins::delete_plugin))
+                .route("/api/plugins/open-file", post(plugins::open_plugins_file))
+                // 29. Local OCR (Windows WinRT OCR)
+                .route("/api/ocr/extract", post(ocr::extract_text))
                 .layer(DefaultBodyLimit::max(2 * 1024 * 1024 * 1024))
                 .layer(CorsLayer::permissive())
                 .with_state(state);
@@ -286,13 +372,42 @@ fn main() {
 
     // Create native standalone frameless Windows WebView2 window with custom titlebar
     let window = WindowBuilder::new()
-        .with_title("Baytak Hub v4.6")
+        .with_title("Baytak Hub v5.1")
         .with_decorations(false)
         .with_inner_size(LogicalSize::new(1320.0, 860.0))
         .with_min_inner_size(LogicalSize::new(920.0, 620.0))
         .with_window_icon(generate_app_icon())
         .build(&event_loop)
         .expect("Failed to create native window");
+
+    // System Tray Icon & Menu (keeps Baytak Hub alive in background)
+    let tray_menu = tray_icon::menu::Menu::new();
+    let item_open = tray_icon::menu::MenuItem::new("Open Baytak Hub", true, None);
+    let item_quit = tray_icon::menu::MenuItem::new("Quit", true, None);
+    let open_id = item_open.id().clone();
+    let quit_id = item_quit.id().clone();
+    let _ = tray_menu.append(&item_open);
+    let _ = tray_menu.append(&item_quit);
+
+    let _tray_icon = generate_tray_icon().and_then(|icon| {
+        tray_icon::TrayIconBuilder::new()
+            .with_menu(Box::new(tray_menu))
+            .with_tooltip("Baytak Hub v5.1")
+            .with_icon(icon)
+            .build()
+            .ok()
+    });
+
+    tray_icon::menu::MenuEvent::set_event_handler(Some(move |ev: tray_icon::menu::MenuEvent| {
+        if ev.id == open_id {
+            let _ = tray_proxy.send_event(UserEvent::WinShow);
+        } else if ev.id == quit_id {
+            let _ = tray_proxy.send_event(UserEvent::Shutdown);
+        }
+    }));
+
+    #[cfg(target_os = "windows")]
+    spawn_global_hotkey(hk_proxy);
 
     // Use a writable WebView2 user-data folder in %APPDATA%\MhammadHub\webview2
     // so the app works even when installed inside read-only Program Files!
@@ -305,7 +420,7 @@ fn main() {
     let mut web_context = WebContext::new(Some(webview_data_dir));
 
     let url = format!("http://127.0.0.1:{server_port}");
-    let _webview = WebViewBuilder::with_web_context(&mut web_context)
+    let webview = WebViewBuilder::with_web_context(&mut web_context)
         .with_url(&url)
         .with_ipc_handler(move |req| {
             match req.body().as_str() {
@@ -319,6 +434,9 @@ fn main() {
                     let _ = ipc_proxy.send_event(UserEvent::WinDrag);
                 }
                 "win_close" => {
+                    let _ = ipc_proxy.send_event(UserEvent::WinHide);
+                }
+                "win_quit" => {
                     let _ = ipc_proxy.send_event(UserEvent::Shutdown);
                 }
                 _ => {}
@@ -334,7 +452,21 @@ fn main() {
                 event: WindowEvent::CloseRequested,
                 ..
             } => {
-                *control_flow = ControlFlow::Exit;
+                window.set_visible(false);
+            }
+            Event::UserEvent(UserEvent::WinHide) => {
+                window.set_visible(false);
+            }
+            Event::UserEvent(UserEvent::WinShow) => {
+                window.set_visible(true);
+                window.set_minimized(false);
+                window.set_focus();
+            }
+            Event::UserEvent(UserEvent::HotkeyLauncher) => {
+                window.set_visible(true);
+                window.set_minimized(false);
+                window.set_focus();
+                let _ = webview.evaluate_script("if(typeof openLauncherModal==='function')openLauncherModal();");
             }
             Event::UserEvent(UserEvent::Shutdown) => {
                 *control_flow = ControlFlow::Exit;
